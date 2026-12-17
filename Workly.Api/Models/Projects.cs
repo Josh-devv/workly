@@ -24,7 +24,7 @@ namespace Workly.Api.Models
         public string Description { get; set; } = "";
 
         [Column("start_date")]
-        public DateTimeOffset? StartDate { get; set; }
+        public DateOnly? StartDate { get; set; }
 
         [Column("status")]
         public string? Status { get; set; }
@@ -36,7 +36,7 @@ namespace Workly.Api.Models
         public decimal? Rate { get; set; }
 
         [Column("deadline")]
-        public DateTimeOffset? Deadline { get; set; }
+        public DateOnly? Deadline { get; set; }
 
         [Column("created_at")]
         public DateTimeOffset CreatedAt { get; set; }

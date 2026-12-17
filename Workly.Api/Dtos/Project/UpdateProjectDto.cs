@@ -18,6 +18,6 @@ public sealed record UpdateProjectDto
     public string? Status { get; init; }
     public string? RateType { get; init; }
     public decimal? Rate { get; init; }
-    public DateTimeOffset? StartDate { get; init; }
-    public DateTimeOffset? Deadline { get; init; }
+    public DateOnly? StartDate { get; init; }
+    public DateOnly? Deadline { get; init; }
 }

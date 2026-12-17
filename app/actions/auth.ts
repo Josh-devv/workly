@@ -8,7 +8,7 @@ export async function loginWithEmailPassword(
 ) {
   const supabase = await createClient();
 
-  const { data, error } = await supabase.auth.signInWithPassword({
+  const { error } = await supabase.auth.signInWithPassword({
     email,
     password,
   });
@@ -16,9 +16,6 @@ export async function loginWithEmailPassword(
   if (error) {
     return { error: error.message };
   }
-
-  console.log("Login successful");
-  console.log("Access token:", data.session?.access_token);
 
   return { error: null };
 }

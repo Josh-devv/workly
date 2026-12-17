@@ -29,8 +29,6 @@ export default async function DashboardPage() {
   } = await supabase.auth.getUser();
 
 
-  console.log("Dashboard USER:", user);
-
   //if the user is not logged in, redirect to login page
   if (userError || !user) {
     return (
@@ -57,7 +55,6 @@ export default async function DashboardPage() {
 
   const organization = await getCurrentOrganization(user.id);
 
-  console.log("Dashboard ORGANIZATION:", organization);
 //this reedirects the user to the setup page if they don't have an organization, and they try to access the dashboard page
   if (!organization) {
     redirect("/dashboard/setup");

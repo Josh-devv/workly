@@ -125,7 +125,7 @@ Content-Type: application/json
   "status": "active",
   "rateType": "fixed",
   "rate": 2500,
-  "deadline": "2026-12-01T00:00:00Z"
+  "deadline": "2026-12-01"
 }
 
 ### Update a project
@@ -140,7 +140,7 @@ Content-Type: application/json
   "status": "active",
   "rateType": "fixed",
   "rate": 2500,
-  "deadline": "2026-12-01T00:00:00Z"
+  "deadline": "2026-12-01"
 }
 
 ### Delete a project

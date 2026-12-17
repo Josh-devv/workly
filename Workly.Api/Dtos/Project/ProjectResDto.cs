@@ -10,8 +10,8 @@ public sealed record ProjectResDto(
     string? Status,
     string? RateType,
     decimal? Rate,
-    DateTimeOffset? StartDate,
-    DateTimeOffset? Deadline,
+    DateOnly? StartDate,
+    DateOnly? Deadline,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt
 );

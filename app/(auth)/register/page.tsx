@@ -59,7 +59,7 @@ function RegisterPageContent() {
 
     // Create a new user with Supabase
 
-    const { data, error } = await supabase.auth.signUp({
+    const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -75,8 +75,6 @@ function RegisterPageContent() {
       setLoading(false);
       return;
     }
-    console.log("User registered:", data.user);
-
     //a.wait createOrganization(organizationName);
     router.push(inviteToken ? `/login?invite=${encodeURIComponent(inviteToken)}` : "/login");
   }
