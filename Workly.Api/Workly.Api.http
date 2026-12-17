@@ -163,7 +163,7 @@ Content-Type: application/json
   "description": "Prepare the first homepage design",
   "status": "todo",
   "priority": "medium",
-  "dueDate": "2026-11-01T00:00:00Z",
+  "dueDate": "2026-11-01",
   "assignedTo": "3a6b0418-1639-42a0-a4a9-42ee3d5cdb99"
 }
 
@@ -177,7 +177,7 @@ Content-Type: application/json
   "description": "Prepare and review the homepage design",
   "status": "in_progress",
   "priority": "high",
-  "dueDate": "2026-11-01T00:00:00Z",
+  "dueDate": "2026-11-01",
   "assignedTo": "3a6b0418-1639-42a0-a4a9-42ee3d5cdb99"
 }
 

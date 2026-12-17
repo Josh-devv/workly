@@ -8,7 +8,7 @@ public sealed record TaskResDto(
     string Description,
     string? Status,
     string Priority,
-    DateTimeOffset? DueDate,
+    DateOnly? DueDate,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     Guid AssignedTo,

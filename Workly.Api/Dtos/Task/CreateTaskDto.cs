@@ -14,6 +14,6 @@ public sealed record CreateTaskDto
     public string Description { get; init; } = "";
     public string? Status { get; init; }
     public string? Priority { get; init; }
-    public DateTimeOffset? DueDate { get; init; }
+    public DateOnly? DueDate { get; init; }
     public Guid AssignedTo { get; init; }
 }

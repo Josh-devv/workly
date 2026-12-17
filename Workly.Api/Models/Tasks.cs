@@ -28,7 +28,7 @@ namespace Workly.Api.Models
         public string Priority { get; set; } = "medium";
 
         [Column("due_date")]
-        public DateTimeOffset? DueDate { get; set; }
+        public DateOnly? DueDate { get; set; }
 
         [Column("created_at")]
         public DateTimeOffset CreatedAt { get; set; }
