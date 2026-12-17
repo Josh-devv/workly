@@ -25,7 +25,7 @@ namespace Workly.Api.Models
         public string? Status { get; set; }
 
         [Column("priority")]
-        public string? Priority { get; set; }
+        public string Priority { get; set; } = "medium";
 
         [Column("due_date")]
         public DateTimeOffset? DueDate { get; set; }

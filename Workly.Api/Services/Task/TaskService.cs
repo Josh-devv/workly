@@ -78,7 +78,9 @@ public sealed class TaskService(WorklyDbContext context) : ITaskService
             ProjectId = project.Id,
             Description = newTask.Description,
             Status = newTask.Status,
-            Priority = newTask.Priority,
+            Priority = string.IsNullOrWhiteSpace(newTask.Priority)
+                ? "medium"
+                : newTask.Priority.Trim(),
             DueDate = newTask.DueDate,
             AssignedTo = newTask.AssignedTo,
             CreatedAt = DateTimeOffset.UtcNow,
@@ -156,7 +158,10 @@ public sealed class TaskService(WorklyDbContext context) : ITaskService
         task.ProjectId = targetProject.Id;
         task.Description = updatedTask.Description;
         task.Status = updatedTask.Status;
-        task.Priority = updatedTask.Priority;
+        if (!string.IsNullOrWhiteSpace(updatedTask.Priority))
+        {
+            task.Priority = updatedTask.Priority.Trim();
+        }
         task.DueDate = updatedTask.DueDate;
         task.AssignedTo = updatedTask.AssignedTo;
         task.CompletedAt = updatedTask.Status == "completed"

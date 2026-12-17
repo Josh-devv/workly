@@ -7,7 +7,7 @@ public sealed record TaskResDto(
     Guid ProjectId,
     string Description,
     string? Status,
-    string? Priority,
+    string Priority,
     DateTimeOffset? DueDate,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
