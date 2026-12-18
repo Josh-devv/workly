@@ -13,11 +13,11 @@ const ownerNavigation = [
   { label: "Projects", href: "/dashboard/projects" },
   { label: "Tasks", href: "/dashboard/tasks" },
   { label: "Production", href: "/dashboard/production" },
+  { label: "Reviews", href: "/dashboard/reviews" },
   { label: "Integrations", href: "/dashboard/integrations" },
   { label: "Setup", href: "/dashboard/setup" },
   { label: "Time Tracking", href: "/dashboard/time-tracking" },
   { label: "Notifications", href: "/dashboard/notifications" },
- 
   { label: "Settings", href: "/dashboard/settings" },
 ];
 
@@ -25,6 +25,7 @@ const memberNavigation = [
   { label: "Dashboard", href: "/dashboard" },
   { label: "Tasks", href: "/dashboard/tasks" },
   { label: "Production", href: "/dashboard/production" },
+  { label: "Reviews", href: "/dashboard/reviews" },
   { label: "Time Tracking", href: "/dashboard/time-tracking" },
   { label: "Notifications", href: "/dashboard/notifications" },
 ];

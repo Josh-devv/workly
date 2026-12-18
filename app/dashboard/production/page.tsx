@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/app/lib/supabase/server";
 import { getCurrentMembership, getOrganizationMembers } from "@/app/lib/supabase/organization";
@@ -82,9 +83,17 @@ export default async function ProductionPage() {
                 Track each edit, revision, review, and delivery across your campaigns.
               </p>
             </div>
-            <span className="rounded-full border border-[#cfe1d8] bg-white px-3 py-1.5 text-xs font-medium text-[#0e5d53]">
-              {membership.name}
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/dashboard/reviews"
+                className="rounded-full bg-[#0e5d53] px-4 py-2 text-sm font-medium text-white"
+              >
+                Open reviews
+              </Link>
+              <span className="rounded-full border border-[#cfe1d8] bg-white px-3 py-1.5 text-xs font-medium text-[#0e5d53]">
+                {membership.name}
+              </span>
+            </div>
           </div>
         </header>
         <ProductionBoard
