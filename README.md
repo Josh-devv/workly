@@ -1,6 +1,6 @@
 # Workly
 
-Workly is a lightweight CRM for managing clients, projects, tasks, invoices, and team collaboration in one workspace.
+Workly is a lightweight CRM for managing clients, projects, tasks, production, and team collaboration in one workspace.
 
 ## Stack
 
@@ -11,15 +11,19 @@ Workly is a lightweight CRM for managing clients, projects, tasks, invoices, and
 
 ## Features
 
-- Organization workspaces with owner and member roles
+- Organization workspaces with owner, admin, and member roles
 - Client and project management
 - Task assignment, status tracking, editing, and deletion
 - Invitation links with email verification and expiration
 - Responsive dashboard with mobile navigation
 - Video-production pipeline with editor assignment, deadlines, revision history,
-  client-visible feedback, and approvals
-- Persistent, invite-only client portal with project updates, video reviews, and
-  time-coded comments
+  internal discussion, and owner/admin approval
+- In-app notifications for task assignments, task status changes, and production
+  review activity, with automatic refresh
+- Persistent, invite-only client portal for agency-published project updates;
+  client video review is currently paused
+- Interactive, read-only agency walkthrough with fictional owner, admin, team,
+  and client personas
 - In-app deadline and editor-workload summaries
 
 ## Environment
@@ -46,23 +50,36 @@ organization membership and write permissions.
 Existing projects act as campaigns. The production board is available at
 `/dashboard/production`; clients use `/portal` after accepting a client-specific
 invitation. After signing in again, clients with an accepted invitation return
-to `/portal` without needing to create an organization. Only project updates
-explicitly published by an owner or admin and deliverables submitted for client
-review (or subsequently approved/delivered) are exposed in the portal; internal
-tasks and notes remain private. Invitation tokens are stored as hashes and
-expire after seven days. The current invite screen returns a link for the
-workspace owner to share; it does not send email.
+to `/portal` without needing to create an organization. Editors add revisions
+and submit them for internal review. Owners and admins can approve a cut or
+request changes; requested changes return to editing, and approved work can be
+marked delivered. The review discussion and revision notes are visible to the
+team. Client video review is paused; clients only see project updates explicitly
+published by an owner or admin. Invitation tokens are stored as hashes and
+expire after seven days. The invite screen returns a link for the workspace
+owner to share; it does not send email.
+
+## Agency demo
+
+Visit `/demo` for a read-only walkthrough using fictional sample personas and
+records. The demo has no login, makes no database changes, and sends no
+notifications. It shows the current access model and calls out that the
+Time Tracking page currently tracks task deadlines/statuses rather than logged
+hours.
 
 The backend database is managed outside EF migrations in the current setup.
-Before deploying the workflow, run these additive SQL scripts in order
-against the Workly PostgreSQL database (for example, in the Supabase SQL
-Editor):
+Before deploying the workflow, run these SQL scripts in order against the
+Workly PostgreSQL database (for example, in the Supabase SQL Editor):
 
 [`Workly.Api/Data/Migrations/001_video_workflow.sql`](./Workly.Api/Data/Migrations/001_video_workflow.sql)
 and
-[`Workly.Api/Data/Migrations/002_client_project_updates.sql`](./Workly.Api/Data/Migrations/002_client_project_updates.sql).
-If migration 001 has already been applied, run only migration 002. Both scripts
-are additive and use `IF NOT EXISTS`; do not run them against an unrelated
+[`Workly.Api/Data/Migrations/002_client_project_updates.sql`](./Workly.Api/Data/Migrations/002_client_project_updates.sql)
+and
+[`Workly.Api/Data/Migrations/003_notifications.sql`](./Workly.Api/Data/Migrations/003_notifications.sql).
+If migrations 001 and 002 have already been applied, run only migration 003.
+It creates the notification table and moves any deliverables still in
+`client-review` to `internal-review`, disabling their client visibility without
+deleting revision or review history. Run these scripts only against the Workly
 database.
 
 Workspace owners and admins can connect Google Drive and Frame.io from

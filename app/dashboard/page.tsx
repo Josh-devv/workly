@@ -4,16 +4,18 @@ import {
   ArrowUpRight,
   Briefcase,
   CheckSquare,
-  DollarSign,
   FolderKanban,
   Zap,
 } from "lucide-react";
 
 import { createClient } from "@/app/lib/supabase/server";
-import { getCurrentOrganization } from "@/app/lib/supabase/organization";
+import { getCurrentMembership } from "@/app/lib/supabase/organization";
 import { getClientsForOrganization, type Client } from "@/app/lib/api/client";
 import { getProjectsForOrganization } from "@/app/lib/api/projects";
+import { getTasks, type Task } from "@/app/lib/api/tasks";
 import { getClientPortalAccess } from "@/app/lib/api/video-workflow";
+import { getVideoDeliverables, type VideoDeliverable } from "@/app/lib/api/video-workflow";
+import { canViewPrivateFinancials } from "@/app/lib/auth/dashboard-access";
 import { getWorkspaceLessLandingPath } from "@/app/lib/auth/portal-navigation";
 
 import { Badge } from "@/app/components/ui/badge";
@@ -55,13 +57,41 @@ export default async function DashboardPage() {
 
 
 
-  const organization = await getCurrentOrganization(user.id);
+  const membership = await getCurrentMembership(user.id);
 
-  if (!organization) {
+  if (!membership) {
     const hasClientPortalAccess = await getClientPortalAccess();
     redirect(getWorkspaceLessLandingPath(hasClientPortalAccess));
   }
 
+  if (!canViewPrivateFinancials(membership.role)) {
+    let tasks: Task[];
+    let deliverables: VideoDeliverable[];
+    try {
+      [tasks, deliverables] = await Promise.all([
+        getTasks(),
+        getVideoDeliverables(),
+      ]);
+    } catch (error) {
+      return (
+        <main className="rounded-[28px] border border-red-200 bg-red-50 p-6 text-red-700">
+          {error instanceof Error ? error.message : "Unable to load your assigned work."}
+        </main>
+      );
+    }
+
+    return (
+      <MemberDashboard
+        firstName={user.user_metadata?.name?.split(" ")[0] ?? "there"}
+        tasks={tasks.filter((task) => task.assigned_to === user.id)}
+        deliverables={deliverables.filter(
+          (deliverable) => deliverable.editorUserId === user.id,
+        )}
+      />
+    );
+  }
+
+  const organization = membership;
 
 //fetch the 4 most recent clients for the current organization
   let clients: Client[] = [];
@@ -92,11 +122,10 @@ export default async function DashboardPage() {
   }
 
   const summary = [
-  { label: "Total clients", value: clientCount.toString(), tone: "default" },
-  { label: "Active projects", value: projectCount.toString(), tone: "info" },
-  { label: "Pending tasks", value: "0", tone: "warning" },
-  { label: "Outstanding invoices", value: "$0.00", tone: "danger" },
-];
+    { label: "Total clients", value: clientCount.toString() },
+    { label: "Active projects", value: projectCount.toString() },
+    { label: "Pending tasks", value: "0" },
+  ];
 
   const firstName = user.user_metadata?.name?.split(" ")[0] ?? "there";
 
@@ -139,12 +168,7 @@ export default async function DashboardPage() {
 
       <section className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-4">
         {summary.map((item, index) => {
-          const icons = [
-            Briefcase,
-            FolderKanban,
-            CheckSquare,
-            DollarSign,
-          ];
+          const icons = [Briefcase, FolderKanban, CheckSquare];
 
           const Icon = icons[index];
 
@@ -270,12 +294,13 @@ export default async function DashboardPage() {
 
           <div className="mt-5 space-y-3">
             {[
-              { label: "Create project", tone: "default" },
-              { label: "Add task", tone: "info" },
-              { label: "Send invoice", tone: "warning" },
+              { label: "Create project", href: "/dashboard/projects", tone: "default" },
+              { label: "Add task", href: "/dashboard/tasks", tone: "info" },
+              { label: "Open production", href: "/dashboard/production", tone: "warning" },
             ].map((item) => (
-              <button
+              <Link
                 key={item.label}
+                href={item.href}
                 className="flex w-full items-center justify-between rounded-2xl border border-[#cfe1d8] bg-[#e5f3f0] px-4 py-3 text-left transition-colors hover:border-[#bfddd2]"
               >
                 <span className="font-medium text-slate-900">
@@ -293,7 +318,7 @@ export default async function DashboardPage() {
                       ? "Now"
                       : "Draft"}
                 </Badge>
-              </button>
+              </Link>
             ))}
           </div>
 
@@ -312,5 +337,92 @@ export default async function DashboardPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+function MemberDashboard({
+  firstName,
+  tasks,
+  deliverables,
+}: {
+  firstName: string;
+  tasks: Task[];
+  deliverables: VideoDeliverable[];
+}) {
+  const openTasks = tasks.filter((task) => task.status !== "completed");
+  const activeDeliverables = deliverables.filter(
+    (deliverable) => deliverable.productionStage !== "delivered",
+  );
+
+  return (
+    <main className="space-y-6">
+      <header className="rounded-[28px] border border-[#cfe1d8] bg-gradient-to-br from-white/80 to-[#f1faf7]/80 p-6">
+        <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#0e5d53]">My work</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-[-0.06em] text-slate-900">
+          Welcome, {firstName}
+        </h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Your assigned tasks and video work, without workspace billing or owner-only controls.
+        </p>
+      </header>
+
+      <section className="grid gap-4 sm:grid-cols-2">
+        <SummaryCard label="Open tasks" value={String(openTasks.length)} />
+        <SummaryCard label="Active video work" value={String(activeDeliverables.length)} />
+      </section>
+
+      <section className="grid gap-6 xl:grid-cols-2">
+        <div className="rounded-[28px] border border-[#cfe1d8] bg-white/80 p-6">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold text-slate-900">My tasks</h2>
+            <Link href="/dashboard/tasks" className="text-sm font-medium text-[#0e5d53]">All tasks</Link>
+          </div>
+          <div className="mt-4 space-y-3">
+            {openTasks.length ? openTasks.map((task) => (
+              <article key={task.id} className="rounded-2xl border border-[#e0ebe5] bg-[#f8fbf9] p-4">
+                <h3 className="font-medium text-slate-900">{task.title}</h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  {task.status.replace("-", " ")} · Due {task.due_date || "not set"}
+                </p>
+              </article>
+            )) : (
+              <p className="rounded-2xl border border-dashed border-[#cfe1d8] p-5 text-sm text-slate-600">
+                No open tasks are assigned to you.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-[28px] border border-[#cfe1d8] bg-white/80 p-6">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold text-slate-900">My video work</h2>
+            <Link href="/dashboard/production" className="text-sm font-medium text-[#0e5d53]">Production</Link>
+          </div>
+          <div className="mt-4 space-y-3">
+            {activeDeliverables.length ? activeDeliverables.map((deliverable) => (
+              <article key={deliverable.id} className="rounded-2xl border border-[#e0ebe5] bg-[#f8fbf9] p-4">
+                <h3 className="font-medium text-slate-900">{deliverable.title}</h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  {deliverable.projectName} · {deliverable.productionStage.replaceAll("-", " ")}
+                </p>
+              </article>
+            )) : (
+              <p className="rounded-2xl border border-dashed border-[#cfe1d8] p-5 text-sm text-slate-600">
+                No active video deliverables are assigned to you.
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function SummaryCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[24px] border border-[#cfe1d8] bg-white/80 p-5">
+      <p className="text-sm text-slate-600">{label}</p>
+      <p className="mt-2 text-3xl font-semibold text-slate-900">{value}</p>
+    </div>
   );
 }

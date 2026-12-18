@@ -6,19 +6,15 @@ using Workly.Api.Data;
 using Workly.Api.Dtos.VideoWorkflow;
 using Workly.Api.Models;
 using Workly.Api.Services;
+using Workly.Api.Services.Notifications;
 
 namespace Workly.Api.Services.VideoWorkflow;
 
-public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkflowService
+public sealed class VideoWorkflowService(
+    WorklyDbContext context,
+    INotificationService notificationService
+) : IVideoWorkflowService
 {
-    private static readonly HashSet<string> ClientFacingStages =
-    [
-        VideoProductionStages.ClientReview,
-        VideoProductionStages.Revisions,
-        VideoProductionStages.Approved,
-        VideoProductionStages.Delivered
-    ];
-
     public async Task<List<VideoDeliverableDto>> GetDeliverablesAsync(
         Guid userId,
         Guid? projectId,
@@ -125,19 +121,18 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
                 "The assigned editor must belong to the project's organization.");
         }
 
-        if (request.ClientVisible &&
-            !ClientFacingStages.Contains(deliverable.ProductionStage))
+        if (request.ClientVisible)
         {
             return ServiceResult<VideoDeliverableDto>.Failure(
                 ServiceError.Invalid,
-                "A deliverable can only be made visible to the client during review or after approval.");
+                "Client video review is currently paused.");
         }
 
         deliverable.Title = request.Title.Trim();
         deliverable.Description = request.Description.Trim();
         deliverable.EditorUserId = request.EditorUserId;
         deliverable.DueDate = request.DueDate;
-        deliverable.ClientVisible = request.ClientVisible;
+        deliverable.ClientVisible = false;
         deliverable.UpdatedAt = DateTimeOffset.UtcNow;
         await context.SaveChangesAsync(cancellationToken);
 
@@ -173,11 +168,14 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
         if (!isManager && deliverable.EditorUserId != userId)
             return ServiceResult<VideoDeliverableDto>.Failure(ServiceError.Forbidden);
 
-        if (stage == VideoProductionStages.Approved)
+        if (!isManager && stage == VideoProductionStages.Delivered)
+            return ServiceResult<VideoDeliverableDto>.Failure(ServiceError.Forbidden);
+
+        if (stage is VideoProductionStages.Revisions or VideoProductionStages.Approved)
         {
             return ServiceResult<VideoDeliverableDto>.Failure(
                 ServiceError.Invalid,
-                "Client approval must be recorded through the review action.");
+                "Complete the internal review action to approve the video or request changes.");
         }
 
         if (!CanTransition(deliverable.ProductionStage, stage))
@@ -187,25 +185,87 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
                 $"The production stage cannot move from {deliverable.ProductionStage} to {stage}.");
         }
 
-        if (stage == VideoProductionStages.ClientReview)
-        {
-            var hasClientVisibleRevision = await context.VideoRevision.AnyAsync(
-                revision =>
-                    revision.DeliverableId == deliverable.Id &&
-                    revision.ClientVisible,
-                cancellationToken);
-            if (!deliverable.ClientVisible || !hasClientVisibleRevision)
-            {
-                return ServiceResult<VideoDeliverableDto>.Failure(
-                    ServiceError.Invalid,
-                    "Submit a client-visible revision before moving this deliverable to client review.");
-            }
-        }
-
         deliverable.ProductionStage = stage;
         deliverable.UpdatedAt = DateTimeOffset.UtcNow;
         if (stage == VideoProductionStages.Delivered)
             deliverable.DeliveredAt ??= deliverable.UpdatedAt;
+        await AddStageNotificationAsync(
+            project.OrganizationId,
+            deliverable,
+            stage,
+            userId,
+            cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
+
+        return ServiceResult<VideoDeliverableDto>.Success(
+            (await MapDeliverablesAsync([deliverable], cancellationToken))[0]);
+    }
+
+    public async Task<ServiceResult<VideoDeliverableDto>> ReviewInternallyAsync(
+        Guid id,
+        InternalVideoReviewDto request,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        if (request.Decision is not ("approved" or "changes-requested"))
+        {
+            return ServiceResult<VideoDeliverableDto>.Failure(
+                ServiceError.Invalid,
+                "Choose approved or changes-requested.");
+        }
+
+        if (request.Decision == "changes-requested" &&
+            string.IsNullOrWhiteSpace(request.Feedback))
+        {
+            return ServiceResult<VideoDeliverableDto>.Failure(
+                ServiceError.Invalid,
+                "Add feedback when requesting changes.");
+        }
+
+        var deliverable = await AccessibleDeliverables(userId)
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (deliverable is null)
+            return ServiceResult<VideoDeliverableDto>.Failure(ServiceError.NotFound);
+
+        var project = await context.Project
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == deliverable.ProjectId, cancellationToken);
+        if (project is null)
+            return ServiceResult<VideoDeliverableDto>.Failure(ServiceError.NotFound);
+
+        if (!await IsManager(project.OrganizationId, userId, cancellationToken))
+            return ServiceResult<VideoDeliverableDto>.Failure(ServiceError.Forbidden);
+
+        if (deliverable.ProductionStage != VideoProductionStages.InternalReview)
+        {
+            return ServiceResult<VideoDeliverableDto>.Failure(
+                ServiceError.Invalid,
+                "Only videos awaiting internal review can be approved or returned for changes.");
+        }
+
+        if (request.Decision == "changes-requested")
+        {
+            context.VideoComment.Add(new VideoComments
+            {
+                Id = Guid.NewGuid(),
+                DeliverableId = deliverable.Id,
+                AuthorUserId = userId,
+                Body = request.Feedback.Trim(),
+                Visibility = "internal",
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+        }
+
+        deliverable.ProductionStage = request.Decision == "approved"
+            ? VideoProductionStages.Approved
+            : VideoProductionStages.Revisions;
+        deliverable.UpdatedAt = DateTimeOffset.UtcNow;
+        await AddStageNotificationAsync(
+            project.OrganizationId,
+            deliverable,
+            deliverable.ProductionStage,
+            userId,
+            cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<VideoDeliverableDto>.Success(
@@ -240,12 +300,12 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
                 "Provide a media link or a Google Drive or Frame.io file ID.");
         }
 
-        if (request.SubmitForClientReview &&
-            !CanTransition(deliverable.ProductionStage, VideoProductionStages.ClientReview))
+        if (deliverable.ProductionStage is not (
+                VideoProductionStages.Editing or VideoProductionStages.Revisions))
         {
             return ServiceResult<VideoDeliverableDto>.Failure(
                 ServiceError.Invalid,
-                "Move the deliverable through internal review before submitting it to the client.");
+                "Add a revision while the video is being edited or changes are requested.");
         }
 
         if (!string.IsNullOrWhiteSpace(request.MediaUrl) &&
@@ -270,18 +330,22 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
             MediaUrl = EmptyToNull(request.MediaUrl),
             DriveFileId = EmptyToNull(request.DriveFileId),
             FrameIoFileId = EmptyToNull(request.FrameIoFileId),
-            ClientVisible = request.SubmitForClientReview,
+            ClientVisible = false,
             Notes = request.Notes.Trim(),
             SubmittedBy = userId,
             CreatedAt = DateTimeOffset.UtcNow
         };
 
         context.VideoRevision.Add(revision);
-        deliverable.ProductionStage = request.SubmitForClientReview
-            ? VideoProductionStages.ClientReview
-            : VideoProductionStages.Editing;
-        deliverable.ClientVisible = request.SubmitForClientReview;
+        deliverable.ProductionStage = VideoProductionStages.Editing;
+        deliverable.ClientVisible = false;
         deliverable.UpdatedAt = DateTimeOffset.UtcNow;
+        await AddStageNotificationAsync(
+            project.OrganizationId,
+            deliverable,
+            VideoProductionStages.Editing,
+            userId,
+            cancellationToken);
 
         try
         {
@@ -315,7 +379,9 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
 
         var commentRows = await context.VideoComment
             .AsNoTracking()
-            .Where(comment => comment.DeliverableId == id)
+            .Where(comment =>
+                comment.DeliverableId == id &&
+                comment.Visibility == "internal")
             .OrderBy(comment => comment.CreatedAt)
             .ToListAsync(cancellationToken);
 
@@ -347,13 +413,11 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
         if (!IsValidComment(request))
             return ServiceResult<VideoCommentDto>.Failure(ServiceError.Invalid, "Invalid comment.");
 
-        if (request.Visibility == "client" &&
-            (!deliverable.ClientVisible ||
-             !ClientFacingStages.Contains(deliverable.ProductionStage)))
+        if (request.Visibility != "internal")
         {
             return ServiceResult<VideoCommentDto>.Failure(
                 ServiceError.Invalid,
-                "Client comments can only be shared while the deliverable is visible to the client.");
+                "Client video review is currently paused. Use internal comments instead.");
         }
 
         if (request.RevisionId is Guid revisionId &&
@@ -379,6 +443,15 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
         };
 
         context.VideoComment.Add(comment);
+        await notificationService.AddForOrganizationAsync(
+            project.OrganizationId,
+            [deliverable.EditorUserId ?? Guid.Empty, userId],
+            "production.comment",
+            "New production comment",
+            $"A comment was added to \"{deliverable.Title}\".",
+            "video-deliverable",
+            deliverable.Id,
+            cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
         return ServiceResult<VideoCommentDto>.Success(ToCommentDto(comment));
     }
@@ -541,95 +614,6 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
         return ServiceResult<bool>.Success(true);
     }
 
-    public async Task<List<ClientPortalDeliverableDto>> GetClientDeliverablesAsync(
-        Guid userId,
-        CancellationToken cancellationToken)
-    {
-        var clientIds = await context.ClientPortalUser
-            .AsNoTracking()
-            .Where(clientUser => clientUser.UserId == userId)
-            .Select(clientUser => clientUser.ClientId)
-            .ToListAsync(cancellationToken);
-
-        if (clientIds.Count == 0)
-            return [];
-
-        var deliverables = await (
-            from deliverable in context.VideoDeliverable.AsNoTracking()
-            join project in context.Project.AsNoTracking()
-                on deliverable.ProjectId equals project.Id
-            where clientIds.Contains(project.ClientId) &&
-                  deliverable.ClientVisible &&
-                  (deliverable.ProductionStage == VideoProductionStages.ClientReview ||
-                   deliverable.ProductionStage == VideoProductionStages.Revisions ||
-                   deliverable.ProductionStage == VideoProductionStages.Approved ||
-                   deliverable.ProductionStage == VideoProductionStages.Delivered)
-            orderby deliverable.DueDate, deliverable.Title
-            select new { Deliverable = deliverable, ProjectName = project.Name })
-            .ToListAsync(cancellationToken);
-
-        var deliverableIds = deliverables.Select(item => item.Deliverable.Id).ToArray();
-        var revisionRows = deliverableIds.Length == 0
-            ? []
-            : await context.VideoRevision
-                .AsNoTracking()
-                .Where(revision =>
-                    deliverableIds.Contains(revision.DeliverableId) &&
-                    revision.ClientVisible)
-                .OrderBy(revision => revision.RevisionNumber)
-                .ToListAsync(cancellationToken);
-
-        var revisionIds = revisionRows.Select(revision => revision.Id).ToArray();
-        var reviewRows = revisionIds.Length == 0
-            ? []
-            : await context.VideoReview
-                .AsNoTracking()
-                .Where(review => revisionIds.Contains(review.RevisionId))
-                .OrderByDescending(review => review.CreatedAt)
-                .ToListAsync(cancellationToken);
-        var latestReview = reviewRows
-            .GroupBy(review => review.RevisionId)
-            .ToDictionary(group => group.Key, group => group.First());
-        var commentRows = deliverableIds.Length == 0
-            ? []
-            : await context.VideoComment
-                .AsNoTracking()
-                .Where(comment =>
-                    deliverableIds.Contains(comment.DeliverableId) &&
-                    comment.Visibility == "client")
-                .OrderBy(comment => comment.CreatedAt)
-                .ToListAsync(cancellationToken);
-        var comments = commentRows.Select(ToCommentDto).ToList();
-
-        var revisionsByDeliverable = revisionRows
-            .GroupBy(revision => revision.DeliverableId)
-            .ToDictionary(
-                group => group.Key,
-                group => (IReadOnlyList<VideoRevisionDto>)group
-                    .Select(revision => ToRevisionDto(revision, latestReview))
-                    .ToList());
-        var commentsByDeliverable = comments
-            .GroupBy(comment => comment.DeliverableId)
-            .ToDictionary(group => group.Key, group => (IReadOnlyList<VideoCommentDto>)group.ToList());
-
-        return deliverables.Select(item =>
-        {
-            revisionsByDeliverable.TryGetValue(item.Deliverable.Id, out var revisions);
-            commentsByDeliverable.TryGetValue(item.Deliverable.Id, out var deliverableComments);
-            var latestRevision = revisions?.LastOrDefault();
-
-            return new ClientPortalDeliverableDto(
-                item.Deliverable.Id,
-                item.ProjectName,
-                item.Deliverable.Title,
-                item.Deliverable.Description,
-                item.Deliverable.ProductionStage,
-                item.Deliverable.DueDate,
-                latestRevision?.Decision ?? "pending",
-                revisions ?? [],
-                deliverableComments ?? []);
-        }).ToList();
-    }
 
     public Task<bool> HasClientPortalAccessAsync(
         Guid userId,
@@ -712,136 +696,22 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
                 update.CreatedAt));
     }
 
-    public async Task<ServiceResult<VideoRevisionDto>> SubmitClientReviewAsync(
-        Guid id,
-        SubmitClientReviewDto request,
-        Guid userId,
-        CancellationToken cancellationToken)
-    {
-        if (request.Decision is not ("approved" or "changes-requested"))
-        {
-            return ServiceResult<VideoRevisionDto>.Failure(
-                ServiceError.Invalid,
-                "Choose approved or changes-requested.");
-        }
-
-        if (request.Decision == "changes-requested" &&
-            string.IsNullOrWhiteSpace(request.Feedback))
-        {
-            return ServiceResult<VideoRevisionDto>.Failure(
-                ServiceError.Invalid,
-                "Add feedback when requesting changes.");
-        }
-
-        var deliverable = await ClientAccessibleDeliverables(userId)
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
-        if (deliverable is null ||
-            !deliverable.ClientVisible ||
-            deliverable.ProductionStage != VideoProductionStages.ClientReview)
-        {
-            return ServiceResult<VideoRevisionDto>.Failure(ServiceError.NotFound);
-        }
-
-        var revision = await context.VideoRevision
-            .Where(item => item.DeliverableId == id && item.ClientVisible)
-            .OrderByDescending(item => item.RevisionNumber)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (revision is null)
-            return ServiceResult<VideoRevisionDto>.Failure(ServiceError.NotFound);
-
-        var review = new VideoReviews
-        {
-            Id = Guid.NewGuid(),
-            RevisionId = revision.Id,
-            ClientUserId = userId,
-            Decision = request.Decision,
-            Feedback = request.Feedback.Trim(),
-            CreatedAt = DateTimeOffset.UtcNow
-        };
-        context.VideoReview.Add(review);
-        deliverable.ProductionStage = request.Decision == "approved"
-            ? VideoProductionStages.Approved
-            : VideoProductionStages.Revisions;
-        deliverable.UpdatedAt = DateTimeOffset.UtcNow;
-        await context.SaveChangesAsync(cancellationToken);
-
-        return ServiceResult<VideoRevisionDto>.Success(
-            ToRevisionDto(revision, new Dictionary<Guid, VideoReviews>
-            {
-                [review.RevisionId] = review
-            }));
-    }
-
-    public async Task<ServiceResult<VideoCommentDto>> AddClientCommentAsync(
-        Guid id,
-        CreateVideoCommentDto request,
-        Guid userId,
-        CancellationToken cancellationToken)
-    {
-        var deliverable = await ClientAccessibleDeliverables(userId)
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
-        if (deliverable is null ||
-            !deliverable.ClientVisible ||
-            deliverable.ProductionStage != VideoProductionStages.ClientReview)
-        {
-            return ServiceResult<VideoCommentDto>.Failure(ServiceError.NotFound);
-        }
-
-        if (!IsValidComment(request))
-            return ServiceResult<VideoCommentDto>.Failure(ServiceError.Invalid, "Invalid comment.");
-
-        var revision = await context.VideoRevision
-            .Where(item => item.DeliverableId == id && item.ClientVisible)
-            .OrderByDescending(item => item.RevisionNumber)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (revision is null)
-            return ServiceResult<VideoCommentDto>.Failure(ServiceError.NotFound);
-
-        if (request.RevisionId is Guid revisionId && revisionId != revision.Id)
-        {
-            return ServiceResult<VideoCommentDto>.Failure(
-                ServiceError.Invalid,
-                "Comments can only be added to the current review revision.");
-        }
-
-        var comment = new VideoComments
-        {
-            Id = Guid.NewGuid(),
-            DeliverableId = id,
-            RevisionId = revision.Id,
-            AuthorUserId = userId,
-            Body = request.Body.Trim(),
-            TimecodeSeconds = request.TimecodeSeconds,
-            Visibility = "client",
-            CreatedAt = DateTimeOffset.UtcNow
-        };
-        context.VideoComment.Add(comment);
-        await context.SaveChangesAsync(cancellationToken);
-
-        return ServiceResult<VideoCommentDto>.Success(ToCommentDto(comment));
-    }
-
     private IQueryable<VideoDeliverables> AccessibleDeliverables(Guid userId) =>
         context.VideoDeliverable.Where(deliverable =>
             context.Project.Any(project =>
                 project.Id == deliverable.ProjectId &&
                 context.OrgMember.Any(member =>
                     member.OrganizationId == project.OrganizationId &&
-                    member.UserId == userId)));
+                    member.UserId == userId &&
+                    (member.Role == "owner" ||
+                     member.Role == "admin" ||
+                     deliverable.EditorUserId == userId))));
 
     private IQueryable<Projects> AccessibleProjects(Guid userId) =>
         context.Project.Where(project =>
             context.OrgMember.Any(member =>
                 member.OrganizationId == project.OrganizationId &&
                 member.UserId == userId));
-
-    private IQueryable<VideoDeliverables> ClientAccessibleDeliverables(Guid userId) =>
-        context.VideoDeliverable.Where(deliverable =>
-            context.Project.Any(project =>
-                project.Id == deliverable.ProjectId &&
-                context.ClientPortalUser.Any(clientUser =>
-                    clientUser.ClientId == project.ClientId &&
-                    clientUser.UserId == userId)));
 
     private Task<bool> IsManager(
         Guid organizationId,
@@ -863,6 +733,40 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
                 member.OrganizationId == organizationId &&
                 member.UserId == userId,
             cancellationToken);
+
+    private Task AddStageNotificationAsync(
+        Guid organizationId,
+        VideoDeliverables deliverable,
+        string stage,
+        Guid actorUserId,
+        CancellationToken cancellationToken)
+    {
+        var (type, title, action) = stage switch
+        {
+                VideoProductionStages.Editing =>
+                    ("production.editing", "Video work started", "is back in editing"),
+                VideoProductionStages.InternalReview =>
+                    ("production.internal_review", "Video ready for internal review", "was submitted for internal review"),
+                VideoProductionStages.Revisions =>
+                    ("production.changes_requested", "Changes requested", "needs changes"),
+                VideoProductionStages.Approved =>
+                    ("production.approved", "Video approved", "was approved"),
+                VideoProductionStages.Delivered =>
+                    ("production.delivered", "Video delivered", "was marked as delivered"),
+                _ =>
+                    ("production.updated", "Production updated", "was updated")
+        };
+
+        return notificationService.AddForOrganizationAsync(
+                organizationId,
+                [deliverable.EditorUserId ?? Guid.Empty, actorUserId],
+                type,
+                title,
+                $"\"{deliverable.Title}\" {action}.",
+                "video-deliverable",
+                deliverable.Id,
+                cancellationToken);
+    }
 
     private async Task<List<VideoDeliverableDto>> MapDeliverablesAsync(
         List<VideoDeliverables> deliverables,
@@ -905,7 +809,9 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
                     .ToList());
         var commentRows = await context.VideoComment
             .AsNoTracking()
-            .Where(comment => deliverableIds.Contains(comment.DeliverableId))
+            .Where(comment =>
+                deliverableIds.Contains(comment.DeliverableId) &&
+                comment.Visibility == "internal")
             .OrderBy(comment => comment.CreatedAt)
             .ToListAsync(cancellationToken);
         var commentsByDeliverable = commentRows
@@ -949,13 +855,8 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
         {
             (VideoProductionStages.Brief, VideoProductionStages.Editing) => true,
             (VideoProductionStages.Editing, VideoProductionStages.InternalReview) => true,
-            (VideoProductionStages.InternalReview, VideoProductionStages.Editing) => true,
-            (VideoProductionStages.InternalReview, VideoProductionStages.ClientReview) => true,
-            (VideoProductionStages.ClientReview, VideoProductionStages.Revisions) => true,
             (VideoProductionStages.Revisions, VideoProductionStages.Editing) => true,
-            (VideoProductionStages.Revisions, VideoProductionStages.ClientReview) => true,
             (VideoProductionStages.Approved, VideoProductionStages.Delivered) => true,
-            (VideoProductionStages.Delivered, VideoProductionStages.Revisions) => true,
             _ => false
         };
 

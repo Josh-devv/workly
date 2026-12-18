@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 type Organization = {
   id: string;
@@ -17,12 +17,6 @@ export function OrganizationSwitcher({
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState(activeOrganizationId ?? organizations[0]?.id ?? "");
-
-  useEffect(() => {
-    if (activeOrganizationId) {
-      setSelected(activeOrganizationId);
-    }
-  }, [activeOrganizationId]);
 
   if (!organizations.length) {
     return null;

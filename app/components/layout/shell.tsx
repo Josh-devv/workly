@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ReactNode } from "react";
 import Logout from "@/app/components/logout";
 import { MobileMenu } from "@/app/components/layout/mobile-menu";
+import { NotificationBell } from "@/app/components/notifications/notification-bell";
 import { OrganizationSwitcher } from "@/app/components/organization-switcher";
 import { createClient } from "@/app/lib/supabase/server";
 import { getCurrentMembership, getUserOrganizations } from "@/app/lib/supabase/organization";
@@ -15,6 +16,7 @@ const ownerNavigation = [
   { label: "Integrations", href: "/dashboard/integrations" },
   { label: "Setup", href: "/dashboard/setup" },
   { label: "Time Tracking", href: "/dashboard/time-tracking" },
+  { label: "Notifications", href: "/dashboard/notifications" },
  
   { label: "Settings", href: "/dashboard/settings" },
 ];
@@ -24,6 +26,7 @@ const memberNavigation = [
   { label: "Tasks", href: "/dashboard/tasks" },
   { label: "Production", href: "/dashboard/production" },
   { label: "Time Tracking", href: "/dashboard/time-tracking" },
+  { label: "Notifications", href: "/dashboard/notifications" },
 ];
 
 export async function AppShell({ children }: { children: ReactNode }) {
@@ -35,7 +38,8 @@ export async function AppShell({ children }: { children: ReactNode }) {
   const organizations = user ? await getUserOrganizations(user.id) : [];
   const activeMembership = user ? await getCurrentMembership(user.id) : null;
   const activeOrganization = activeMembership;
-  const navigation = activeMembership?.role === "owner" ? ownerNavigation : memberNavigation;
+  const isManager = activeMembership?.role === "owner" || activeMembership?.role === "admin";
+  const navigation = isManager ? ownerNavigation : memberNavigation;
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[radial-gradient(circle_at_top,_rgba(14,93,83,0.12),_transparent_26%),linear-gradient(180deg,#edf4ef_0%,#edf8f3_100%)] text-slate-900">
@@ -100,10 +104,11 @@ export async function AppShell({ children }: { children: ReactNode }) {
               </div>
 
               <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
+                {activeMembership ? <NotificationBell /> : null}
                 <div className="hidden rounded-full border border-[#cfe1d8] bg-[#f1faf7] px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-[#0e5d53] sm:block">
                   <span className="block max-w-[12rem] truncate">{activeOrganization?.name ?? "No workspace"}</span>
                 </div>
-                {activeMembership?.role === "owner" ? <Link href="/dashboard/projects" className="hidden sm:block">
+                {isManager ? <Link href="/dashboard/projects" className="hidden sm:block">
                 <button className="rounded-xl border border-[#dfeae4] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-[#b8d7cd] hover:text-slate-900">
                   New project
                 </button>                

@@ -27,6 +27,12 @@ public interface IVideoWorkflowService
         Guid userId,
         CancellationToken cancellationToken);
 
+    Task<ServiceResult<VideoDeliverableDto>> ReviewInternallyAsync(
+        Guid id,
+        InternalVideoReviewDto request,
+        Guid userId,
+        CancellationToken cancellationToken);
+
     Task<ServiceResult<VideoDeliverableDto>> AddRevisionAsync(
         Guid id,
         AddVideoRevisionDto request,
@@ -59,10 +65,6 @@ public interface IVideoWorkflowService
         string? email,
         CancellationToken cancellationToken);
 
-    Task<List<ClientPortalDeliverableDto>> GetClientDeliverablesAsync(
-        Guid userId,
-        CancellationToken cancellationToken);
-
     Task<bool> HasClientPortalAccessAsync(
         Guid userId,
         CancellationToken cancellationToken);
@@ -77,15 +79,4 @@ public interface IVideoWorkflowService
         Guid userId,
         CancellationToken cancellationToken);
 
-    Task<ServiceResult<VideoRevisionDto>> SubmitClientReviewAsync(
-        Guid id,
-        SubmitClientReviewDto request,
-        Guid userId,
-        CancellationToken cancellationToken);
-
-    Task<ServiceResult<VideoCommentDto>> AddClientCommentAsync(
-        Guid id,
-        CreateVideoCommentDto request,
-        Guid userId,
-        CancellationToken cancellationToken);
 }

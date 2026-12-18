@@ -2,12 +2,9 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/app/lib/supabase/server";
 import {
   getClientPortalAccess,
-  getClientPortalDeliverables,
   getClientPortalProjectUpdates,
-  type ClientPortalDeliverable,
   type ClientPortalProjectUpdate,
 } from "@/app/lib/api/video-workflow";
-import { PortalDeliverableCard } from "./portal-deliverable-card";
 
 export default async function ClientPortalPage() {
   const supabase = await createClient();
@@ -40,12 +37,8 @@ export default async function ClientPortalPage() {
   }
 
   let updates: ClientPortalProjectUpdate[];
-  let deliverables: ClientPortalDeliverable[];
   try {
-    [updates, deliverables] = await Promise.all([
-      getClientPortalProjectUpdates(),
-      getClientPortalDeliverables(),
-    ]);
+    updates = await getClientPortalProjectUpdates();
   } catch (error) {
     return (
       <main className="min-h-screen bg-[#f3f8f5] px-4 py-10 text-slate-900 sm:px-8">
@@ -66,7 +59,7 @@ export default async function ClientPortalPage() {
           <div>
             <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#0e5d53]">Workly client portal</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-[-0.06em]">Your projects</h1>
-            <p className="mt-2 text-sm text-slate-600">Follow agency updates and review shared video work in one place.</p>
+            <p className="mt-2 text-sm text-slate-600">Follow the project updates your agency shares with you.</p>
           </div>
           <p className="text-sm text-slate-500">{user.email}</p>
         </header>
@@ -109,22 +102,16 @@ export default async function ClientPortalPage() {
 
         <section className="mt-8">
           <div className="mb-4">
-            <h2 className="text-xl font-semibold">Video reviews</h2>
+            <h2 className="text-xl font-semibold">Video review</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Review shared cuts, leave time-coded feedback, and approve final edits.
+              Client video review is paused. Your agency will share project updates here while work is in progress.
             </p>
           </div>
-          <div className="grid gap-4">
-            {deliverables.length > 0 ? deliverables.map((deliverable) => (
-              <PortalDeliverableCard key={deliverable.id} deliverable={deliverable} />
-            )) : (
-              <div className="rounded-[24px] border border-dashed border-[#cfe1d8] bg-white/80 p-7 text-center">
-                <h3 className="font-semibold">Nothing to review right now</h3>
-                <p className="mt-1 text-sm text-slate-600">
-                  Your agency will share a video here when it is ready for review.
-                </p>
-              </div>
-            )}
+          <div className="rounded-[24px] border border-dashed border-[#cfe1d8] bg-white/80 p-7 text-center">
+            <h3 className="font-semibold">Video approval is handled by the agency</h3>
+            <p className="mt-1 text-sm text-slate-600">
+              When your agency is ready to share work, they will post an update here.
+            </p>
           </div>
         </section>
       </div>
