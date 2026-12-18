@@ -2,7 +2,10 @@
 
 import { createClient } from "@/app/lib/supabase/server";
 
-export async function loginWithEmailPassword(email: string, password: string) {
+export async function loginWithEmailPassword(
+  email: string,
+  password: string
+) {
   const supabase = await createClient();
 
   const { error } = await supabase.auth.signInWithPassword({

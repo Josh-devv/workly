@@ -11,6 +11,8 @@ import {
 
 import { createClient } from "@/app/lib/supabase/server";
 import { getCurrentOrganization } from "@/app/lib/supabase/organization";
+import { getClientsForOrganization, type Client } from "@/app/lib/api/client";
+import { getProjectsForOrganization } from "@/app/lib/api/projects";
 
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
@@ -26,8 +28,6 @@ export default async function DashboardPage() {
     error: userError,
   } = await supabase.auth.getUser();
 
-
-  console.log("Dashboard USER:", user);
 
   //if the user is not logged in, redirect to login page
   if (userError || !user) {
@@ -55,7 +55,6 @@ export default async function DashboardPage() {
 
   const organization = await getCurrentOrganization(user.id);
 
-  console.log("Dashboard ORGANIZATION:", organization);
 //this reedirects the user to the setup page if they don't have an organization, and they try to access the dashboard page
   if (!organization) {
     redirect("/dashboard/setup");
@@ -63,33 +62,32 @@ export default async function DashboardPage() {
 
 
 //fetch the 4 most recent clients for the current organization
-  const { data: clients, error: clientError } = await supabase
-    .from("clients")
-    .select("id, name, email, company, created_at")
-    .eq("organization_id", organization.id)
-    .order("created_at", { ascending: false })
-    .limit(4);
-
-  console.log("Dashboard CLIENTS:", clients);
-
-
+  let clients: Client[] = [];
+  let clientError: string | null = null;
+  try {
+    clients = (await getClientsForOrganization(organization.id)).slice(0, 4);
+  } catch (error) {
+    clientError =
+      error instanceof Error ? error.message : "Unable to load recent clients.";
+  }
 
   const clientCount = clients?.length ?? 0;
 
 
 //fetch the 4 most recent clients for the current organization
-  const { data: projects, error: projectError } = await supabase
-    .from("projects")
-    .select("id, name, description, status, created_at")
-    .eq("organization_id", organization.id)
-    .order("created_at", { ascending: false })
-    .limit(4);
-
-  console.log("Dashboard PROJECTS:", projects);
-
-
-
-  const projectCount = projects?.length ?? 0;
+  let projectCount = 0;
+  try {
+    const projects = await getProjectsForOrganization(organization.id);
+    projects.sort((first, second) =>
+      second.created_at.localeCompare(first.created_at),
+    );
+    projectCount = projects.slice(0, 4).length;
+  } catch (error) {
+    console.error(
+      "Dashboard projects API error:",
+      error instanceof Error ? error.message : "Unable to load projects.",
+    );
+  }
 
   const summary = [
   { label: "Total clients", value: clientCount.toString(), tone: "default" },
@@ -207,7 +205,7 @@ export default async function DashboardPage() {
 
           {clientError ? (
             <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-              We couldn’t load recent client activity right now.
+              {clientError}
             </div>
           ) : clientCount === 0 ? (
             <div className="mt-5 rounded-2xl border border-dashed border-[#cfe1d8] bg-[#e5f3f0] p-8 text-center">
