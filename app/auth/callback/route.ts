@@ -7,9 +7,12 @@ export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
   const inviteToken = requestUrl.searchParams.get("invite");
-  const nextPath = inviteToken
-    ? `/invite/${encodeURIComponent(inviteToken)}`
-    : "/dashboard";
+  const portalInviteToken = requestUrl.searchParams.get("portalInvite");
+  const nextPath = portalInviteToken
+    ? `/portal/invitations/${encodeURIComponent(portalInviteToken)}`
+    : inviteToken
+      ? `/invite/${encodeURIComponent(inviteToken)}`
+      : "/dashboard";
 
   if (!code) {
     return NextResponse.redirect(new URL("/login", request.url));

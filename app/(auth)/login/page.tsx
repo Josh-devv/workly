@@ -17,6 +17,7 @@ function LoginPageContent() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const inviteToken = searchParams.get("invite") ?? "";
+  const portalInviteToken = searchParams.get("portalInvite") ?? "";
 
   async function handleLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -33,7 +34,14 @@ function LoginPageContent() {
     }
 
     const inviteToken = new URLSearchParams(window.location.search).get("invite");
-    router.replace(inviteToken ? `/invite/${encodeURIComponent(inviteToken)}` : "/dashboard");
+    const portalInviteToken = new URLSearchParams(window.location.search).get("portalInvite");
+    router.replace(
+      portalInviteToken
+        ? `/portal/invitations/${encodeURIComponent(portalInviteToken)}`
+        : inviteToken
+          ? `/invite/${encodeURIComponent(inviteToken)}`
+          : "/dashboard",
+    );
     router.refresh();
   }
 
@@ -192,7 +200,13 @@ function LoginPageContent() {
             <p className="mt-6 text-center text-sm text-slate-500">
               New here?{" "}
               <Link
-                href={inviteToken ? `/register?invite=${encodeURIComponent(inviteToken)}` : "/register"}
+                href={
+                  portalInviteToken
+                    ? `/register?portalInvite=${encodeURIComponent(portalInviteToken)}`
+                    : inviteToken
+                      ? `/register?invite=${encodeURIComponent(inviteToken)}`
+                      : "/register"
+                }
                 className="font-medium text-[#0e5d53] hover:text-slate-900"
               >
                 Create an account

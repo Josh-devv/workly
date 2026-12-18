@@ -11,6 +11,8 @@ using Workly.Api.Services.Project;
 using Workly.Api.Services.Tasks;
 using Workly.Api.Services.TimeEntry;
 using Workly.Api.Services.User;
+using Workly.Api.Services.MediaProviders;
+using Workly.Api.Services.VideoWorkflow;
 using Workly.Api.Services.WeatherForecast;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,6 +20,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddHttpClient();
 
 builder.Services.AddDbContext<WorklyDbContext>(options =>
     options.UseNpgsql(
@@ -32,6 +35,8 @@ builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ITaskService, TaskService>();
 builder.Services.AddScoped<ITimeEntryService, TimeEntryService>();
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IMediaProviderService, MediaProviderService>();
+builder.Services.AddScoped<IVideoWorkflowService, VideoWorkflowService>();
 builder.Services.AddSingleton<IWeatherForecastService, WeatherForecastService>();
 
 // Authentication: validate Supabase access tokens

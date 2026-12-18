@@ -25,6 +25,7 @@ function RegisterPageContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const inviteToken = searchParams.get("invite") ?? "";
+  const portalInviteToken = searchParams.get("portalInvite") ?? "";
 
   const passwordChecks = useMemo(() => {
     const checks = {
@@ -66,7 +67,7 @@ function RegisterPageContent() {
         data: {
           name,
         },
-        emailRedirectTo: `${window.location.origin}/auth/callback${inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : ""}`,
+        emailRedirectTo: `${window.location.origin}/auth/callback${portalInviteToken ? `?portalInvite=${encodeURIComponent(portalInviteToken)}` : inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : ""}`,
       },
     });
 
@@ -76,7 +77,13 @@ function RegisterPageContent() {
       return;
     }
     //a.wait createOrganization(organizationName);
-    router.push(inviteToken ? `/login?invite=${encodeURIComponent(inviteToken)}` : "/login");
+    router.push(
+      portalInviteToken
+        ? `/login?portalInvite=${encodeURIComponent(portalInviteToken)}`
+        : inviteToken
+          ? `/login?invite=${encodeURIComponent(inviteToken)}`
+          : "/login",
+    );
   }
 
   return (
@@ -287,7 +294,13 @@ function RegisterPageContent() {
             <p className="mt-6 text-center text-sm text-slate-500">
               Already have an account?{" "}
               <Link
-                href={inviteToken ? `/login?invite=${encodeURIComponent(inviteToken)}` : "/login"}
+                href={
+                  portalInviteToken
+                    ? `/login?portalInvite=${encodeURIComponent(portalInviteToken)}`
+                    : inviteToken
+                      ? `/login?invite=${encodeURIComponent(inviteToken)}`
+                      : "/login"
+                }
                 className="font-medium text-[#0e5d53] hover:text-slate-900"
               >
                 Sign in
