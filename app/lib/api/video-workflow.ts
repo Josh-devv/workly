@@ -69,6 +69,20 @@ export type ClientPortalDeliverable = {
   comments: VideoComment[];
 };
 
+export type ClientPortalProjectUpdate = {
+  id: string;
+  projectId: string;
+  projectName: string;
+  title: string;
+  body: string;
+  createdAt: string;
+};
+
+export type CreateClientPortalProjectUpdate = {
+  title: string;
+  body: string;
+};
+
 export type ClientInvitationLookup = {
   clientName: string;
   organizationName: string;
@@ -243,6 +257,36 @@ export async function getClientPortalDeliverables(): Promise<
   ClientPortalDeliverable[]
 > {
   return apiRequest<ClientPortalDeliverable[]>("/api/client-portal/deliverables");
+}
+
+export async function getClientPortalAccess(): Promise<boolean> {
+  const response = await apiRequest<{ hasAccess: boolean }>(
+    "/api/client-portal/access",
+  );
+  if (typeof response.hasAccess !== "boolean") {
+    throw new Error("The client portal access service returned invalid data.");
+  }
+  return response.hasAccess;
+}
+
+export async function getClientPortalProjectUpdates(): Promise<
+  ClientPortalProjectUpdate[]
+> {
+  return apiRequest<ClientPortalProjectUpdate[]>("/api/client-portal/updates");
+}
+
+export async function createClientPortalProjectUpdate(
+  projectId: string,
+  input: CreateClientPortalProjectUpdate,
+): Promise<ClientPortalProjectUpdate> {
+  return apiRequest<ClientPortalProjectUpdate>(
+    `/api/client-portal/projects/${encodeURIComponent(projectId)}/updates`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+  );
 }
 
 export async function submitClientReview(
