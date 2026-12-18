@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Workly.Api.Data;
 using Workly.Api.Dtos;
 using Workly.Api.Models;
+using NotificationRecord = Workly.Api.Models.Notifications;
 
 namespace Workly.Api.Services.Notifications;
 
@@ -40,7 +41,7 @@ public sealed class NotificationService(WorklyDbContext context) : INotification
             .ToArray();
         var now = DateTimeOffset.UtcNow;
 
-        context.Notification.AddRange(recipients.Select(userId => new Notifications
+        context.Notification.AddRange(recipients.Select(userId => new NotificationRecord
         {
             Id = Guid.NewGuid(),
             OrganizationId = organizationId,
