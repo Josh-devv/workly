@@ -3,11 +3,15 @@ using Workly.Api.Data;
 using Workly.Api.Dtos.Task;
 using Workly.Api.Models;
 using Workly.Api.Services;
+using Workly.Api.Services.Notifications;
 using TaskModel = Workly.Api.Models.Tasks;
 
 namespace Workly.Api.Services.Tasks;
 
-public sealed class TaskService(WorklyDbContext context) : ITaskService
+public sealed class TaskService(
+    WorklyDbContext context,
+    INotificationService notificationService
+) : ITaskService
 {
     public Task<List<TaskResDto>> GetTasksAsync(
         Guid userId,
@@ -53,11 +57,11 @@ public sealed class TaskService(WorklyDbContext context) : ITaskService
         if (project is null)
             return ServiceResult<TaskResDto>.Failure(ServiceError.NotFound, "Project not found.");
 
-        if (!await IsOrganizationOwner(project.OrganizationId, userId, cancellationToken))
+        if (!await IsOrganizationManager(project.OrganizationId, userId, cancellationToken))
         {
             return ServiceResult<TaskResDto>.Failure(
                 ServiceError.Forbidden,
-                "Only organization owners can create tasks.");
+                "Only organization admins and owners can create tasks.");
         }
 
         var assigneeIsMember = await IsMemberOfOrganization(
@@ -74,6 +78,7 @@ public sealed class TaskService(WorklyDbContext context) : ITaskService
 
         var task = new TaskModel
         {
+            Id = Guid.NewGuid(),
             Title = newTask.Title.Trim(),
             ProjectId = project.Id,
             Description = newTask.Description,
@@ -88,6 +93,15 @@ public sealed class TaskService(WorklyDbContext context) : ITaskService
         };
 
         context.Task.Add(task);
+        await notificationService.AddForOrganizationAsync(
+            project.OrganizationId,
+            [task.AssignedTo],
+            "task.assigned",
+            "Task assigned",
+            $"\"{task.Title}\" has been assigned to a team member.",
+            "task",
+            task.Id,
+            cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<TaskResDto>.Success(ToDto(task));
@@ -114,11 +128,13 @@ public sealed class TaskService(WorklyDbContext context) : ITaskService
         if (task is null)
             return ServiceResult<TaskResDto>.Failure(ServiceError.NotFound, "Task not found.");
 
+        var previousStatus = task.Status;
+        var previousAssignee = task.AssignedTo;
         var existingProject = await context.Project
             .AsNoTracking()
             .FirstOrDefaultAsync(project => project.Id == task.ProjectId, cancellationToken);
         if (existingProject is null ||
-            !await IsOrganizationOwner(existingProject.OrganizationId, userId, cancellationToken))
+            !await IsOrganizationManager(existingProject.OrganizationId, userId, cancellationToken))
         {
             return ServiceResult<TaskResDto>.Failure(ServiceError.Forbidden);
         }
@@ -169,6 +185,28 @@ public sealed class TaskService(WorklyDbContext context) : ITaskService
             : null;
         task.UpdatedAt = DateTimeOffset.UtcNow;
 
+        if (previousStatus != task.Status)
+        {
+            await AddStatusChangeNotificationsAsync(
+                existingProject.OrganizationId,
+                task,
+                userId,
+                cancellationToken);
+        }
+
+        if (previousAssignee != task.AssignedTo)
+        {
+            await notificationService.AddForOrganizationAsync(
+                existingProject.OrganizationId,
+                [task.AssignedTo],
+                "task.assigned",
+                "Task assignment updated",
+                $"\"{task.Title}\" has been assigned to a team member.",
+                "task",
+                task.Id,
+                cancellationToken);
+        }
+
         await context.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<TaskResDto>.Success(ToDto(task));
@@ -198,16 +236,24 @@ public sealed class TaskService(WorklyDbContext context) : ITaskService
         if (project is null)
             return ServiceResult<bool>.Failure(ServiceError.NotFound, "Task not found.");
 
-        var isOwner = await IsOrganizationOwner(
+        if (task.Status == status)
+            return ServiceResult<bool>.Success(true);
+
+        var isManager = await IsOrganizationManager(
             project.OrganizationId,
             userId,
             cancellationToken);
-        if (!isOwner && task.AssignedTo != userId)
+        if (!isManager && task.AssignedTo != userId)
             return ServiceResult<bool>.Failure(ServiceError.Forbidden);
 
         task.Status = status;
         task.CompletedAt = status == "completed" ? DateTimeOffset.UtcNow : null;
         task.UpdatedAt = DateTimeOffset.UtcNow;
+        await AddStatusChangeNotificationsAsync(
+            project.OrganizationId,
+            task,
+            userId,
+            cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<bool>.Success(true);
@@ -228,7 +274,7 @@ public sealed class TaskService(WorklyDbContext context) : ITaskService
             .AsNoTracking()
             .FirstOrDefaultAsync(project => project.Id == task.ProjectId, cancellationToken);
         if (project is null ||
-            !await IsOrganizationOwner(project.OrganizationId, userId, cancellationToken))
+            !await IsOrganizationManager(project.OrganizationId, userId, cancellationToken))
         {
             return ServiceResult<bool>.Failure(ServiceError.Forbidden);
         }
@@ -267,15 +313,45 @@ public sealed class TaskService(WorklyDbContext context) : ITaskService
             member.UserId == userId,
             cancellationToken);
 
-    private Task<bool> IsOrganizationOwner(
+    private Task<bool> IsOrganizationManager(
         Guid organizationId,
         Guid userId,
         CancellationToken cancellationToken) =>
         context.OrgMember.AnyAsync(member =>
             member.OrganizationId == organizationId &&
             member.UserId == userId &&
-            member.Role == "owner",
+            (member.Role == "owner" || member.Role == "admin"),
             cancellationToken);
+
+    private Task AddStatusChangeNotificationsAsync(
+        Guid organizationId,
+        TaskModel task,
+        Guid actorUserId,
+        CancellationToken cancellationToken)
+    {
+        var statusLabel = task.Status switch
+        {
+            "in-progress" => "in progress",
+            "completed" => "completed",
+            _ => "to do"
+        };
+        var title = task.Status switch
+        {
+            "in-progress" => "Task started",
+            "completed" => "Task completed",
+            _ => "Task reopened"
+        };
+
+        return notificationService.AddForOrganizationAsync(
+            organizationId,
+            [task.AssignedTo, actorUserId],
+            "task.status_changed",
+            title,
+            $"A task, \"{task.Title}\", is now {statusLabel}.",
+            "task",
+            task.Id,
+            cancellationToken);
+    }
 
     private static TaskResDto ToDto(TaskModel task) =>
         new(

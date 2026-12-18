@@ -76,24 +76,8 @@ public sealed class ClientPortalController(
     }
 
     [HttpGet("deliverables")]
-    public async Task<ActionResult<IEnumerable<ClientPortalDeliverableDto>>> GetDeliverables(
-        CancellationToken cancellationToken)
-    {
-        if (!TryGetUserId(out var userId))
-            return Unauthorized();
-
-        try
-        {
-            return Ok(await workflowService.GetClientDeliverablesAsync(
-                userId,
-                cancellationToken));
-        }
-        catch (Exception exception)
-        {
-            logger.LogError(exception, "Failed to retrieve client portal deliverables.");
-            return StatusCode(500, new { message = "An error occurred while retrieving deliverables." });
-        }
-    }
+    public ActionResult<IEnumerable<ClientPortalDeliverableDto>> GetDeliverables() =>
+        Ok(Array.Empty<ClientPortalDeliverableDto>());
 
     [HttpGet("access")]
     public async Task<ActionResult<ClientPortalAccessDto>> GetAccess(
@@ -138,38 +122,16 @@ public sealed class ClientPortalController(
     }
 
     [HttpPost("deliverables/{id:guid}/reviews")]
-    public async Task<ActionResult<VideoRevisionDto>> SubmitReview(
-        Guid id,
-        SubmitClientReviewDto request,
-        CancellationToken cancellationToken)
-    {
-        if (!TryGetUserId(out var userId))
-            return Unauthorized();
-
-        var result = await workflowService.SubmitClientReviewAsync(
-            id,
-            request,
-            userId,
-            cancellationToken);
-        return result.IsSuccess ? Ok(result.Value) : this.ToFailureResult(result);
-    }
+    public ActionResult SubmitReview(Guid id) =>
+        StatusCode(
+            StatusCodes.Status410Gone,
+            new { message = "Client video review is currently paused." });
 
     [HttpPost("deliverables/{id:guid}/comments")]
-    public async Task<ActionResult<VideoCommentDto>> AddComment(
-        Guid id,
-        CreateVideoCommentDto request,
-        CancellationToken cancellationToken)
-    {
-        if (!TryGetUserId(out var userId))
-            return Unauthorized();
-
-        var result = await workflowService.AddClientCommentAsync(
-            id,
-            request,
-            userId,
-            cancellationToken);
-        return result.IsSuccess ? Ok(result.Value) : this.ToFailureResult(result);
-    }
+    public ActionResult AddComment(Guid id) =>
+        StatusCode(
+            StatusCodes.Status410Gone,
+            new { message = "Client video review is currently paused." });
 
     private bool TryGetUserId(out Guid userId)
     {

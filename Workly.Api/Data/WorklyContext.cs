@@ -21,6 +21,7 @@ public class WorklyDbContext(
     public DbSet<VideoComments> VideoComment => Set<VideoComments>();
     public DbSet<ClientPortalUsers> ClientPortalUser => Set<ClientPortalUsers>();
     public DbSet<ClientProjectUpdates> ClientProjectUpdate => Set<ClientProjectUpdates>();
+    public DbSet<Notifications> Notification => Set<Notifications>();
     public DbSet<ClientInvitations> ClientInvitation => Set<ClientInvitations>();
     public DbSet<MediaProviderConnections> MediaProviderConnection => Set<MediaProviderConnections>();
     public DbSet<ProviderOAuthStates> ProviderOAuthState => Set<ProviderOAuthStates>();
@@ -132,6 +133,19 @@ public class WorklyDbContext(
                 .WithMany()
                 .HasForeignKey(update => update.ProjectId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Notifications>(entity =>
+        {
+            entity.Property(notification => notification.Id)
+                .HasDefaultValueSql("gen_random_uuid()");
+            entity.Property(notification => notification.CreatedAt)
+                .HasDefaultValueSql("now()");
+            entity.HasIndex(notification => new
+            {
+                notification.UserId,
+                notification.CreatedAt
+            });
         });
 
         modelBuilder.Entity<ClientInvitations>(entity =>

@@ -107,6 +107,23 @@ public sealed class VideoDeliverablesController(
         return result.IsSuccess ? Ok(result.Value) : this.ToFailureResult(result);
     }
 
+    [HttpPost("{id:guid}/internal-review")]
+    public async Task<ActionResult<VideoDeliverableDto>> ReviewInternally(
+        Guid id,
+        InternalVideoReviewDto request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+
+        var result = await workflowService.ReviewInternallyAsync(
+            id,
+            request,
+            userId,
+            cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ToFailureResult(result);
+    }
+
     [HttpPost("{id:guid}/revisions")]
     public async Task<ActionResult<VideoDeliverableDto>> AddRevision(
         Guid id,

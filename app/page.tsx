@@ -88,6 +88,7 @@ export default function LandingPage() {
             <nav className="hidden items-center gap-8 text-sm text-slate-600 md:flex">
               <Link href="#features" className="transition-colors hover:text-slate-900">Features</Link>
               <Link href="#workflow" className="transition-colors hover:text-slate-900">Workflow</Link>
+              <Link href="/demo" className="transition-colors hover:text-slate-900">Demo</Link>
               <Link href="#pricing" className="transition-colors hover:text-slate-900">Pricing</Link>
             </nav>
 
@@ -135,7 +136,12 @@ export default function LandingPage() {
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>
-                
+                <Button size="lg" variant="outline" asChild>
+                  <Link href="/demo">
+                    Explore demo
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
               </div>
 
               <div className="mt-9 flex items-center justify-center gap-4 text-slate-700">

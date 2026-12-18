@@ -7,25 +7,17 @@ import {
   addProductionRevision,
   createVideoDeliverable,
   inviteClientToPortal,
+  reviewProductionInternally,
   updateProductionStage,
 } from "@/app/actions/video-workflow";
 import { GoogleDrivePickerButton } from "./google-drive-picker-button";
 import { FrameIoPickerButton } from "./frame-io-picker-button";
 import { ProjectUpdateForm } from "./project-update-form";
-import type {
-  VideoDeliverable,
-  VideoProductionStage,
-} from "@/app/lib/api/video-workflow";
-
-const stages: { value: VideoProductionStage; label: string }[] = [
-  { value: "brief", label: "Brief" },
-  { value: "editing", label: "Editing" },
-  { value: "internal-review", label: "Internal review" },
-  { value: "client-review", label: "Client review" },
-  { value: "revisions", label: "Revisions" },
-  { value: "approved", label: "Approved" },
-  { value: "delivered", label: "Delivered" },
-];
+import type { VideoDeliverable } from "@/app/lib/api/video-workflow";
+import {
+  getAvailableProductionTransitions,
+  productionStages,
+} from "@/app/lib/production/stage-transitions";
 
 type Option = { id: string; name: string };
 type ProjectOption = Option & { clientName: string };
@@ -36,6 +28,7 @@ export function ProductionBoard({
   members,
   clients,
   canManage,
+  currentUserId,
   today,
   nextWeek,
   organizationId,
@@ -45,6 +38,7 @@ export function ProductionBoard({
   members: Option[];
   clients: Option[];
   canManage: boolean;
+  currentUserId: string;
   today: string;
   nextWeek: string;
   organizationId: string;
@@ -328,7 +322,7 @@ export function ProductionBoard({
           <div>
             <h3 className="text-sm font-semibold text-slate-800">Pipeline by stage</h3>
             <div className="mt-3 flex flex-wrap gap-2">
-              {stages.map((stage) => {
+              {productionStages.map((stage) => {
                 const count = deliverables.filter(
                   (item) => item.productionStage === stage.value,
                 ).length;
@@ -345,7 +339,7 @@ export function ProductionBoard({
           <div>
             <h2 className="text-xl font-semibold text-slate-900">Production pipeline</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Move each edit from its brief through internal review, client approval, and delivery.
+              Editors submit completed cuts for internal review. Owners and admins approve or request changes before delivery.
             </p>
           </div>
           <span className="rounded-full border border-[#cfe1d8] bg-[#f1faf7] px-3 py-1.5 text-xs font-medium text-[#0e5d53]">
@@ -365,6 +359,8 @@ export function ProductionBoard({
                 deliverable={deliverable}
                 members={members}
                 organizationId={organizationId}
+                canManage={canManage}
+                currentUserId={currentUserId}
               />
             ))}
           </div>
@@ -395,10 +391,14 @@ function DeliverableCard({
   deliverable,
   members,
   organizationId,
+  canManage,
+  currentUserId,
 }: {
   deliverable: VideoDeliverable;
   members: Option[];
   organizationId: string;
+  canManage: boolean;
+  currentUserId: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -407,16 +407,26 @@ function DeliverableCard({
   const [frameIoFileId, setFrameIoFileId] = useState("");
   const [mediaUrl, setMediaUrl] = useState("");
   const [driveFileName, setDriveFileName] = useState("");
+  const [reviewFeedback, setReviewFeedback] = useState("");
   const latestRevision = deliverable.revisions[deliverable.revisions.length - 1];
   const assignee = members.find((member) => member.id === deliverable.editorUserId);
+  const isAssignedEditor = deliverable.editorUserId === currentUserId;
+  const availableTransitions = getAvailableProductionTransitions(
+    deliverable.productionStage,
+    canManage,
+    isAssignedEditor,
+  );
+  const stageLabel =
+    productionStages.find((stage) => stage.value === deliverable.productionStage)?.label ??
+    deliverable.productionStage;
 
   async function updateStage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const selectedStage = stages.find(
+    const selectedStage = productionStages.find(
       (stage) => stage.value === String(formData.get("stage")),
     );
-    if (!selectedStage) {
+    if (!selectedStage || !availableTransitions.includes(selectedStage.value)) {
       setError("Choose a valid production stage.");
       return;
     }
@@ -447,7 +457,6 @@ function DeliverableCard({
         driveFileId: driveFileId.trim() || null,
         frameIoFileId: frameIoFileId.trim() || null,
         notes: String(formData.get("notes") ?? "").trim(),
-        submitForClientReview: formData.get("submitForClientReview") === "on",
       });
       form.reset();
       setDriveFileId("");
@@ -474,12 +483,38 @@ function DeliverableCard({
         revisionId: latestRevision?.id ?? null,
         body: String(formData.get("body") ?? "").trim(),
         timecodeSeconds: timecode ? Number(timecode) : null,
-        visibility: formData.get("visibility") === "client" ? "client" : "internal",
       });
       form.reset();
       router.refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to add comment.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function reviewInternally(decision: "approved" | "changes-requested") {
+    if (decision === "changes-requested" && !reviewFeedback.trim()) {
+      setError("Add feedback when requesting changes.");
+      return;
+    }
+
+    setError("");
+    setPending(true);
+    try {
+      await reviewProductionInternally(
+        deliverable.id,
+        decision,
+        reviewFeedback.trim(),
+      );
+      setReviewFeedback("");
+      router.refresh();
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Unable to submit the internal review.",
+      );
     } finally {
       setPending(false);
     }
@@ -496,7 +531,7 @@ function DeliverableCard({
           <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{deliverable.description || "No brief provided."}</p>
         </div>
         <span className="shrink-0 rounded-full bg-[#f1faf7] px-3 py-1 text-xs font-medium capitalize text-[#0e5d53]">
-          {deliverable.approvalStatus.replaceAll("-", " ")}
+          {stageLabel}
         </span>
       </div>
 
@@ -506,37 +541,115 @@ function DeliverableCard({
         <span>{deliverable.revisions.length} revision{deliverable.revisions.length === 1 ? "" : "s"}</span>
       </div>
 
-      {latestRevision ? (
-        <div className="mt-4 rounded-xl bg-[#f7faf8] p-3 text-sm">
-          <p className="font-medium text-slate-800">
-            Revision {latestRevision.revisionNumber}
-            {latestRevision.decision ? ` · ${latestRevision.decision.replaceAll("-", " ")}` : ""}
-          </p>
-          {latestRevision.mediaUrl ? (
-            <a href={latestRevision.mediaUrl} target="_blank" rel="noreferrer" className="mt-1 block break-all text-[#0e5d53] underline">
-              Open review media
-            </a>
-          ) : null}
-          {latestRevision.feedback ? <p className="mt-2 whitespace-pre-wrap text-slate-600">{latestRevision.feedback}</p> : null}
-        </div>
+      {deliverable.revisions.length > 0 ? (
+        <section className="mt-4 rounded-xl border border-[#e8f0ec] bg-[#f7faf8] p-3">
+          <h4 className="font-semibold text-slate-800">Revision history</h4>
+          <div className="mt-3 space-y-3">
+            {deliverable.revisions.map((revision) => {
+              const submitter = members.find((member) => member.id === revision.submittedBy);
+              return (
+                <article key={revision.id} className="rounded-xl bg-white p-3 text-sm">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <p className="font-medium text-slate-800">
+                      Revision {revision.revisionNumber}
+                      {revision.decision
+                        ? ` · ${revision.decision.replaceAll("-", " ")}`
+                        : ""}
+                    </p>
+                    <span className="text-xs text-slate-500">
+                      {submitter?.name ?? "Team member"} · {revision.createdAt.slice(0, 10)}
+                    </span>
+                  </div>
+                  {revision.notes ? (
+                    <p className="mt-2 whitespace-pre-wrap text-slate-600">{revision.notes}</p>
+                  ) : null}
+                  {revision.mediaUrl ? (
+                    <a
+                      href={revision.mediaUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 inline-flex break-all text-[#0e5d53] underline"
+                    >
+                      Open revision media
+                    </a>
+                  ) : null}
+                  {revision.feedback ? (
+                    <p className="mt-2 whitespace-pre-wrap rounded-lg bg-[#f7faf8] p-2 text-slate-600">
+                      Previous review feedback: {revision.feedback}
+                    </p>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ) : (
+        <p className="mt-4 text-sm text-slate-500">No revisions submitted yet.</p>
+      )}
+
+      {availableTransitions.length > 0 ? (
+        <form onSubmit={updateStage} className="mt-4 flex flex-wrap gap-2">
+          <select
+            name="stage"
+            defaultValue={availableTransitions[0]}
+            aria-label={`Next stage for ${deliverable.title}`}
+            className="min-w-0 flex-1 rounded-xl border border-[#cfe1d8] bg-[#f7faf8] px-3 py-2 text-sm"
+          >
+            {availableTransitions.map((stageValue) => {
+              const stage = productionStages.find((item) => item.value === stageValue);
+              return stage ? (
+                <option key={stage.value} value={stage.value}>{stage.label}</option>
+              ) : null;
+            })}
+          </select>
+          <button type="submit" disabled={pending} className="rounded-xl border border-[#cfe1d8] px-3 py-2 text-sm font-medium text-[#0e5d53] disabled:opacity-50">
+            {availableTransitions[0] === "internal-review"
+              ? "Submit for internal review"
+              : availableTransitions[0] === "delivered"
+                ? "Mark delivered"
+                : "Move to editing"}
+          </button>
+        </form>
       ) : null}
 
-      <form onSubmit={updateStage} className="mt-4 flex flex-wrap gap-2">
-        <select
-          name="stage"
-          defaultValue={deliverable.productionStage}
-          aria-label={`Stage for ${deliverable.title}`}
-          className="min-w-0 flex-1 rounded-xl border border-[#cfe1d8] bg-[#f7faf8] px-3 py-2 text-sm"
-        >
-          {stages.map((stage) => (
-            <option key={stage.value} value={stage.value}>{stage.label}</option>
-          ))}
-        </select>
-        <button type="submit" disabled={pending} className="rounded-xl border border-[#cfe1d8] px-3 py-2 text-sm font-medium text-[#0e5d53] disabled:opacity-50">
-          Update stage
-        </button>
-      </form>
+      {canManage && deliverable.productionStage === "internal-review" ? (
+        <section className="mt-4 rounded-xl border border-[#b8d7cd] bg-[#f1faf7] p-4">
+          <h4 className="font-semibold text-slate-900">Internal review decision</h4>
+          <label className="mt-3 block space-y-2 text-sm font-medium text-slate-700">
+            Feedback for the editor
+            <textarea
+              value={reviewFeedback}
+              onChange={(event) => setReviewFeedback(event.target.value)}
+              rows={3}
+              maxLength={4000}
+              placeholder="Explain what needs changing before requesting revisions."
+              className="w-full rounded-xl border border-[#cfe1d8] bg-white px-3 py-2 font-normal"
+            />
+          </label>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => void reviewInternally("approved")}
+              className="rounded-full bg-[#0e5d53] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Approve video
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => void reviewInternally("changes-requested")}
+              className="rounded-full border border-[#b8d7cd] bg-white px-4 py-2 text-sm font-semibold text-[#0e5d53] disabled:opacity-50"
+            >
+              Request changes
+            </button>
+          </div>
+        </section>
+      ) : null}
 
+      {(deliverable.productionStage === "editing" ||
+        deliverable.productionStage === "revisions") &&
+      (canManage || isAssignedEditor) ? (
       <details className="mt-4">
         <summary className="cursor-pointer text-sm font-semibold text-[#0e5d53]">Add a revision</summary>
         <form onSubmit={addRevision} className="mt-3 space-y-3">
@@ -567,43 +680,42 @@ function DeliverableCard({
           />
           {driveFileName ? <p className="break-all text-xs text-slate-500">Selected media: {driveFileName}</p> : null}
           <textarea name="notes" rows={2} placeholder="Revision notes" className="w-full rounded-xl border border-[#cfe1d8] bg-[#f7faf8] px-3 py-2 text-sm" />
-          <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input name="submitForClientReview" type="checkbox" className="mt-1 accent-[#0e5d53]" />
-            Submit this revision to the client for approval
-          </label>
           <button type="submit" disabled={pending} className="rounded-xl bg-[#0e5d53] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
             Save revision
           </button>
         </form>
       </details>
+      ) : null}
 
-      <details className="mt-3">
-        <summary className="cursor-pointer text-sm font-semibold text-[#0e5d53]">
-          Feedback and notes ({deliverable.comments.length})
-        </summary>
-        <div className="mt-3 max-h-48 space-y-2 overflow-y-auto">
+      <section className="mt-4 rounded-xl border border-[#e8f0ec] p-3">
+        <h4 className="font-semibold text-slate-900">
+          Internal discussion ({deliverable.comments.length})
+        </h4>
+        <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
           {deliverable.comments.map((comment) => (
             <div key={comment.id} className="rounded-xl bg-[#f7faf8] p-3 text-sm">
               <p className="whitespace-pre-wrap text-slate-700">{comment.body}</p>
               <p className="mt-1 text-xs text-slate-500">
-                {comment.visibility === "client" ? "Client-visible" : "Internal"}
+                {members.find((member) => member.id === comment.authorUserId)?.name ?? "Team member"}
+                {" · "}{comment.createdAt.slice(0, 16).replace("T", " ")} UTC
                 {comment.timecodeSeconds !== null ? ` · ${Math.floor(comment.timecodeSeconds / 60)}:${String(comment.timecodeSeconds % 60).padStart(2, "0")}` : ""}
               </p>
             </div>
           ))}
+          {deliverable.comments.length === 0 ? (
+            <p className="text-sm text-slate-500">No discussion yet.</p>
+          ) : null}
         </div>
-        <form onSubmit={addComment} className="mt-3 space-y-2">
-          <textarea name="body" required maxLength={4000} rows={2} placeholder="Add time-coded feedback" className="w-full rounded-xl border border-[#cfe1d8] bg-[#f7faf8] px-3 py-2 text-sm" />
-          <div className="flex flex-wrap gap-2">
-            <input name="timecodeSeconds" type="number" min="0" placeholder="Time (seconds)" className="w-36 rounded-xl border border-[#cfe1d8] bg-[#f7faf8] px-3 py-2 text-sm" />
-            <select name="visibility" defaultValue="internal" aria-label="Comment visibility" className="flex-1 rounded-xl border border-[#cfe1d8] bg-[#f7faf8] px-3 py-2 text-sm">
-              <option value="internal">Internal note</option>
-              <option value="client">Visible to client</option>
-            </select>
-            <button type="submit" disabled={pending} className="rounded-xl border border-[#cfe1d8] px-3 py-2 text-sm font-medium text-[#0e5d53] disabled:opacity-50">Comment</button>
-          </div>
-        </form>
-      </details>
+        {(canManage || isAssignedEditor) ? (
+          <form onSubmit={addComment} className="mt-3 space-y-2">
+            <textarea name="body" required maxLength={4000} rows={2} placeholder="Add a note for the team" className="w-full rounded-xl border border-[#cfe1d8] bg-[#f7faf8] px-3 py-2 text-sm" />
+            <div className="flex flex-wrap gap-2">
+              <input name="timecodeSeconds" type="number" min="0" placeholder="Time (seconds)" className="w-36 rounded-xl border border-[#cfe1d8] bg-[#f7faf8] px-3 py-2 text-sm" />
+              <button type="submit" disabled={pending} className="rounded-xl border border-[#cfe1d8] px-3 py-2 text-sm font-medium text-[#0e5d53] disabled:opacity-50">Comment</button>
+            </div>
+          </form>
+        ) : null}
+      </section>
 
       {error ? <p role="alert" className="mt-3 text-sm text-red-700">{error}</p> : null}
     </article>

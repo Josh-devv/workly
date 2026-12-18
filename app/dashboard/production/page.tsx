@@ -93,6 +93,7 @@ export default async function ProductionPage() {
           members={members.map((member) => ({ id: member.id, name: member.name }))}
           clients={clients.map((client) => ({ id: client.id, name: client.name }))}
           canManage={membership.role === "owner" || membership.role === "admin"}
+          currentUserId={user.id}
           today={today}
           nextWeek={nextWeek}
           organizationId={membership.id}

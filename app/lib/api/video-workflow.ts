@@ -9,7 +9,6 @@ export type VideoProductionStage =
   | "brief"
   | "editing"
   | "internal-review"
-  | "client-review"
   | "revisions"
   | "approved"
   | "delivered";
@@ -35,7 +34,7 @@ export type VideoComment = {
   authorUserId: string;
   body: string;
   timecodeSeconds: number | null;
-  visibility: "internal" | "client";
+  visibility: "internal";
   createdAt: string;
 };
 
@@ -55,18 +54,6 @@ export type VideoDeliverable = {
   createdAt: string;
   updatedAt: string;
   deliveredAt: string | null;
-};
-
-export type ClientPortalDeliverable = {
-  id: string;
-  projectName: string;
-  title: string;
-  description: string;
-  productionStage: VideoProductionStage;
-  dueDate: string | null;
-  approvalStatus: string;
-  revisions: VideoRevision[];
-  comments: VideoComment[];
 };
 
 export type ClientPortalProjectUpdate = {
@@ -140,7 +127,6 @@ export type AddVideoRevisionInput = {
   driveFileId: string | null;
   frameIoFileId: string | null;
   notes: string;
-  submitForClientReview: boolean;
 };
 
 export async function getVideoDeliverables(
@@ -158,26 +144,6 @@ export async function createVideoDeliverable(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-}
-
-export async function updateVideoDeliverable(
-  id: string,
-  input: {
-    title: string;
-    description: string;
-    editorUserId: string | null;
-    dueDate: string | null;
-    clientVisible: boolean;
-  },
-): Promise<VideoDeliverable> {
-  return apiRequest<VideoDeliverable>(
-    `/api/video-deliverables/${encodeURIComponent(id)}`,
-    {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    },
-  );
 }
 
 export async function updateVideoStage(
@@ -214,7 +180,7 @@ export async function addVideoComment(
     revisionId: string | null;
     body: string;
     timecodeSeconds: number | null;
-    visibility: "internal" | "client";
+    visibility: "internal";
   },
 ): Promise<VideoComment> {
   return apiRequest<VideoComment>(
@@ -253,12 +219,6 @@ export async function acceptClientInvitation(token: string): Promise<void> {
   );
 }
 
-export async function getClientPortalDeliverables(): Promise<
-  ClientPortalDeliverable[]
-> {
-  return apiRequest<ClientPortalDeliverable[]>("/api/client-portal/deliverables");
-}
-
 export async function getClientPortalAccess(): Promise<boolean> {
   const response = await apiRequest<{ hasAccess: boolean }>(
     "/api/client-portal/access",
@@ -289,35 +249,17 @@ export async function createClientPortalProjectUpdate(
   );
 }
 
-export async function submitClientReview(
+export async function reviewVideoInternally(
   id: string,
   decision: "approved" | "changes-requested",
   feedback: string,
-): Promise<VideoRevision> {
-  return apiRequest<VideoRevision>(
-    `/api/client-portal/deliverables/${encodeURIComponent(id)}/reviews`,
+): Promise<VideoDeliverable> {
+  return apiRequest<VideoDeliverable>(
+    `/api/video-deliverables/${encodeURIComponent(id)}/internal-review`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ decision, feedback }),
-    },
-  );
-}
-
-export async function addClientComment(
-  id: string,
-  input: {
-    revisionId: string | null;
-    body: string;
-    timecodeSeconds: number | null;
-  },
-): Promise<VideoComment> {
-  return apiRequest<VideoComment>(
-    `/api/client-portal/deliverables/${encodeURIComponent(id)}/comments`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
     },
   );
 }

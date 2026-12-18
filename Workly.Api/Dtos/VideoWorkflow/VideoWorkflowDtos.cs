@@ -7,7 +7,6 @@ public static class VideoProductionStages
     public const string Brief = "brief";
     public const string Editing = "editing";
     public const string InternalReview = "internal-review";
-    public const string ClientReview = "client-review";
     public const string Revisions = "revisions";
     public const string Approved = "approved";
     public const string Delivered = "delivered";
@@ -17,7 +16,6 @@ public static class VideoProductionStages
         Brief,
         Editing,
         InternalReview,
-        ClientReview,
         Revisions,
         Approved,
         Delivered
@@ -73,8 +71,15 @@ public sealed record AddVideoRevisionDto
 
     [StringLength(4000)]
     public string Notes { get; init; } = "";
+}
 
-    public bool SubmitForClientReview { get; init; }
+public sealed record InternalVideoReviewDto
+{
+    [Required]
+    public string Decision { get; init; } = "";
+
+    [StringLength(4000)]
+    public string Feedback { get; init; } = "";
 }
 
 public sealed record CreateVideoCommentDto
@@ -89,15 +94,6 @@ public sealed record CreateVideoCommentDto
     public int? TimecodeSeconds { get; init; }
 
     public string Visibility { get; init; } = "internal";
-}
-
-public sealed record SubmitClientReviewDto
-{
-    [Required]
-    public string Decision { get; init; } = "";
-
-    [StringLength(4000)]
-    public string Feedback { get; init; } = "";
 }
 
 public sealed record CreateClientInvitationDto

@@ -13,6 +13,7 @@ using Workly.Api.Services.TimeEntry;
 using Workly.Api.Services.User;
 using Workly.Api.Services.MediaProviders;
 using Workly.Api.Services.VideoWorkflow;
+using Workly.Api.Services.Notifications;
 using Workly.Api.Services.WeatherForecast;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -37,6 +38,7 @@ builder.Services.AddScoped<ITimeEntryService, TimeEntryService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IMediaProviderService, MediaProviderService>();
 builder.Services.AddScoped<IVideoWorkflowService, VideoWorkflowService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddSingleton<IWeatherForecastService, WeatherForecastService>();
 
 // Authentication: validate Supabase access tokens

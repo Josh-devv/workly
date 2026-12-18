@@ -7,7 +7,6 @@ import { getClientById } from "@/app/lib/api/client";
 import { getProjectById } from "@/app/lib/api/projects";
 import {
   acceptClientInvitation as acceptClientInvitationRequest,
-  addClientComment as addClientCommentRequest,
   addVideoComment as addVideoCommentRequest,
   addVideoRevision as addVideoRevisionRequest,
   beginMediaProviderConnect as beginMediaProviderConnectRequest,
@@ -19,7 +18,7 @@ import {
   getFrameIoProjects as getFrameIoProjectsRequest,
   getGooglePickerSession as getGooglePickerSessionRequest,
   getMediaProviderConnections as getMediaProviderConnectionsRequest,
-  submitClientReview as submitClientReviewRequest,
+  reviewVideoInternally as reviewVideoInternallyRequest,
   updateVideoStage as updateVideoStageRequest,
   type AddVideoRevisionInput,
   type CreateClientPortalProjectUpdate,
@@ -93,11 +92,25 @@ export async function addProductionComment(
     revisionId: string | null;
     body: string;
     timecodeSeconds: number | null;
-    visibility: "internal" | "client";
   },
 ) {
   await getSignedInUser();
-  return addVideoCommentRequest(deliverableId, input);
+  return addVideoCommentRequest(deliverableId, {
+    ...input,
+    visibility: "internal",
+  });
+}
+
+export async function reviewProductionInternally(
+  deliverableId: string,
+  decision: "approved" | "changes-requested",
+  feedback: string,
+) {
+  await getOrganizationManager();
+  if (decision === "changes-requested" && !feedback.trim()) {
+    throw new Error("Add feedback when requesting changes.");
+  }
+  return reviewVideoInternallyRequest(deliverableId, decision, feedback.trim());
 }
 
 export async function inviteClientToPortal(input: {
@@ -132,73 +145,6 @@ export async function acceptClientInvitation(token: string) {
   await getSignedInUser();
   await acceptClientInvitationRequest(token);
   redirect("/portal");
-}
-
-export async function submitPortalReview(formData: FormData) {
-  await getSignedInUser();
-  const id = String(formData.get("deliverableId") ?? "");
-  const decision = String(formData.get("decision") ?? "");
-  const feedback = String(formData.get("feedback") ?? "");
-
-  if (!id || (decision !== "approved" && decision !== "changes-requested")) {
-    throw new Error("Invalid review request.");
-  }
-
-  await submitClientReviewRequest(id, decision, feedback);
-  redirect("/portal");
-}
-
-export async function addPortalComment(formData: FormData) {
-  await getSignedInUser();
-  const id = String(formData.get("deliverableId") ?? "");
-  const revisionId = String(formData.get("revisionId") ?? "") || null;
-  const body = String(formData.get("body") ?? "");
-  const timecode = String(formData.get("timecodeSeconds") ?? "");
-  const timecodeSeconds = timecode ? Number(timecode) : null;
-
-  if (
-    !id ||
-    !body.trim() ||
-    (timecodeSeconds !== null &&
-      (!Number.isInteger(timecodeSeconds) || timecodeSeconds < 0))
-  ) {
-    throw new Error("Enter a comment and a valid timecode.");
-  }
-
-  await addClientCommentRequest(id, {
-    revisionId,
-    body: body.trim(),
-    timecodeSeconds,
-  });
-  redirect("/portal");
-}
-
-export async function addTeamComment(formData: FormData) {
-  await getSignedInUser();
-  const id = String(formData.get("deliverableId") ?? "");
-  const revisionId = String(formData.get("revisionId") ?? "") || null;
-  const body = String(formData.get("body") ?? "");
-  const visibility =
-    formData.get("visibility") === "client" ? "client" : "internal";
-  const timecode = String(formData.get("timecodeSeconds") ?? "");
-  const timecodeSeconds = timecode ? Number(timecode) : null;
-
-  if (
-    !id ||
-    !body.trim() ||
-    (timecodeSeconds !== null &&
-      (!Number.isInteger(timecodeSeconds) || timecodeSeconds < 0))
-  ) {
-    throw new Error("Enter a comment and a valid timecode.");
-  }
-
-  await addVideoCommentRequest(id, {
-    revisionId,
-    body: body.trim(),
-    timecodeSeconds,
-    visibility,
-  });
-  redirect("/dashboard/production");
 }
 
 export async function getMediaProviderConnections(organizationId: string) {
