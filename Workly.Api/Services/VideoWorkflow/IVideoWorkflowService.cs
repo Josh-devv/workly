@@ -63,6 +63,20 @@ public interface IVideoWorkflowService
         Guid userId,
         CancellationToken cancellationToken);
 
+    Task<bool> HasClientPortalAccessAsync(
+        Guid userId,
+        CancellationToken cancellationToken);
+
+    Task<List<ClientPortalProjectUpdateDto>> GetClientProjectUpdatesAsync(
+        Guid userId,
+        CancellationToken cancellationToken);
+
+    Task<ServiceResult<ClientPortalProjectUpdateDto>> CreateClientProjectUpdateAsync(
+        Guid projectId,
+        CreateClientPortalProjectUpdateDto request,
+        Guid userId,
+        CancellationToken cancellationToken);
+
     Task<ServiceResult<VideoRevisionDto>> SubmitClientReviewAsync(
         Guid id,
         SubmitClientReviewDto request,

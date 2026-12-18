@@ -18,7 +18,8 @@ Workly is a lightweight CRM for managing clients, projects, tasks, invoices, and
 - Responsive dashboard with mobile navigation
 - Video-production pipeline with editor assignment, deadlines, revision history,
   client-visible feedback, and approvals
-- Invite-only client review portal with time-coded comments
+- Persistent, invite-only client portal with project updates, video reviews, and
+  time-coded comments
 - In-app deadline and editor-workload summaries
 
 ## Environment
@@ -44,17 +45,25 @@ organization membership and write permissions.
 
 Existing projects act as campaigns. The production board is available at
 `/dashboard/production`; clients use `/portal` after accepting a client-specific
-invitation. Only deliverables explicitly submitted for client review (or
-subsequently approved/delivered) are exposed in the client portal. Invitation
-tokens are stored as hashes and expire after seven days. The current invite
-screen returns a link for the workspace owner to share; it does not send email.
+invitation. After signing in again, clients with an accepted invitation return
+to `/portal` without needing to create an organization. Only project updates
+explicitly published by an owner or admin and deliverables submitted for client
+review (or subsequently approved/delivered) are exposed in the portal; internal
+tasks and notes remain private. Invitation tokens are stored as hashes and
+expire after seven days. The current invite screen returns a link for the
+workspace owner to share; it does not send email.
 
 The backend database is managed outside EF migrations in the current setup.
-Before deploying the workflow, run
+Before deploying the workflow, run these additive SQL scripts in order
+against the Workly PostgreSQL database (for example, in the Supabase SQL
+Editor):
+
 [`Workly.Api/Data/Migrations/001_video_workflow.sql`](./Workly.Api/Data/Migrations/001_video_workflow.sql)
-once against the Workly PostgreSQL database (for example, in the Supabase SQL
-Editor). The script is additive and uses `IF NOT EXISTS`; do not run it against
-an unrelated database.
+and
+[`Workly.Api/Data/Migrations/002_client_project_updates.sql`](./Workly.Api/Data/Migrations/002_client_project_updates.sql).
+If migration 001 has already been applied, run only migration 002. Both scripts
+are additive and use `IF NOT EXISTS`; do not run them against an unrelated
+database.
 
 Workspace owners and admins can connect Google Drive and Frame.io from
 `/dashboard/integrations`. Revisions can attach Drive files through the Google

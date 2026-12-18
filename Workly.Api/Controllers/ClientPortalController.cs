@@ -95,6 +95,48 @@ public sealed class ClientPortalController(
         }
     }
 
+    [HttpGet("access")]
+    public async Task<ActionResult<ClientPortalAccessDto>> GetAccess(
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+
+        return Ok(new ClientPortalAccessDto(
+            await workflowService.HasClientPortalAccessAsync(userId, cancellationToken)));
+    }
+
+    [HttpGet("updates")]
+    public async Task<ActionResult<IEnumerable<ClientPortalProjectUpdateDto>>> GetProjectUpdates(
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+
+        return Ok(await workflowService.GetClientProjectUpdatesAsync(
+            userId,
+            cancellationToken));
+    }
+
+    [HttpPost("projects/{projectId:guid}/updates")]
+    public async Task<ActionResult<ClientPortalProjectUpdateDto>> CreateProjectUpdate(
+        Guid projectId,
+        CreateClientPortalProjectUpdateDto request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+
+        var result = await workflowService.CreateClientProjectUpdateAsync(
+            projectId,
+            request,
+            userId,
+            cancellationToken);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : this.ToFailureResult(result);
+    }
+
     [HttpPost("deliverables/{id:guid}/reviews")]
     public async Task<ActionResult<VideoRevisionDto>> SubmitReview(
         Guid id,

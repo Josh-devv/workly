@@ -631,6 +631,87 @@ public sealed class VideoWorkflowService(WorklyDbContext context) : IVideoWorkfl
         }).ToList();
     }
 
+    public Task<bool> HasClientPortalAccessAsync(
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        context.ClientPortalUser.AnyAsync(
+            clientUser => clientUser.UserId == userId,
+            cancellationToken);
+
+    public async Task<List<ClientPortalProjectUpdateDto>> GetClientProjectUpdatesAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var clientIds = await context.ClientPortalUser
+            .AsNoTracking()
+            .Where(clientUser => clientUser.UserId == userId)
+            .Select(clientUser => clientUser.ClientId)
+            .ToListAsync(cancellationToken);
+
+        if (clientIds.Count == 0)
+            return [];
+
+        return await (
+            from update in context.ClientProjectUpdate.AsNoTracking()
+            join project in context.Project.AsNoTracking()
+                on update.ProjectId equals project.Id
+            where clientIds.Contains(project.ClientId)
+            orderby update.CreatedAt descending
+            select new ClientPortalProjectUpdateDto(
+                update.Id,
+                project.Id,
+                project.Name,
+                update.Title,
+                update.Body,
+                update.CreatedAt))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<ServiceResult<ClientPortalProjectUpdateDto>> CreateClientProjectUpdateAsync(
+        Guid projectId,
+        CreateClientPortalProjectUpdateDto request,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var title = request.Title.Trim();
+        var body = request.Body.Trim();
+        if (title.Length is 0 or > 160 || body.Length is 0 or > 4000)
+        {
+            return ServiceResult<ClientPortalProjectUpdateDto>.Failure(
+                ServiceError.Invalid,
+                "Enter a title and an update of up to 4,000 characters.");
+        }
+
+        var project = await AccessibleProjects(userId)
+            .FirstOrDefaultAsync(item => item.Id == projectId, cancellationToken);
+        if (project is null)
+            return ServiceResult<ClientPortalProjectUpdateDto>.Failure(ServiceError.NotFound);
+
+        if (!await IsManager(project.OrganizationId, userId, cancellationToken))
+            return ServiceResult<ClientPortalProjectUpdateDto>.Failure(ServiceError.Forbidden);
+
+        var update = new ClientProjectUpdates
+        {
+            Id = Guid.NewGuid(),
+            ProjectId = project.Id,
+            AuthorUserId = userId,
+            Title = title,
+            Body = body,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        context.ClientProjectUpdate.Add(update);
+        await context.SaveChangesAsync(cancellationToken);
+
+        return ServiceResult<ClientPortalProjectUpdateDto>.Success(
+            new ClientPortalProjectUpdateDto(
+                update.Id,
+                project.Id,
+                project.Name,
+                update.Title,
+                update.Body,
+                update.CreatedAt));
+    }
+
     public async Task<ServiceResult<VideoRevisionDto>> SubmitClientReviewAsync(
         Guid id,
         SubmitClientReviewDto request,

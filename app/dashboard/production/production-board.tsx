@@ -11,6 +11,7 @@ import {
 } from "@/app/actions/video-workflow";
 import { GoogleDrivePickerButton } from "./google-drive-picker-button";
 import { FrameIoPickerButton } from "./frame-io-picker-button";
+import { ProjectUpdateForm } from "./project-update-form";
 import type {
   VideoDeliverable,
   VideoProductionStage,
@@ -271,6 +272,8 @@ export function ProductionBoard({
           </section>
         </div>
       ) : null}
+
+      {canManage ? <ProjectUpdateForm projects={projects} /> : null}
 
       <section className="rounded-[28px] border border-[#cfe1d8] bg-white/80 p-6">
         <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

@@ -20,6 +20,7 @@ public class WorklyDbContext(
     public DbSet<VideoReviews> VideoReview => Set<VideoReviews>();
     public DbSet<VideoComments> VideoComment => Set<VideoComments>();
     public DbSet<ClientPortalUsers> ClientPortalUser => Set<ClientPortalUsers>();
+    public DbSet<ClientProjectUpdates> ClientProjectUpdate => Set<ClientProjectUpdates>();
     public DbSet<ClientInvitations> ClientInvitation => Set<ClientInvitations>();
     public DbSet<MediaProviderConnections> MediaProviderConnection => Set<MediaProviderConnections>();
     public DbSet<ProviderOAuthStates> ProviderOAuthState => Set<ProviderOAuthStates>();
@@ -117,6 +118,19 @@ public class WorklyDbContext(
             entity.HasOne<Clients>()
                 .WithMany()
                 .HasForeignKey(clientUser => clientUser.ClientId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ClientProjectUpdates>(entity =>
+        {
+            entity.Property(update => update.Id)
+                .HasDefaultValueSql("gen_random_uuid()");
+            entity.Property(update => update.CreatedAt)
+                .HasDefaultValueSql("now()");
+            entity.HasIndex(update => new { update.ProjectId, update.CreatedAt });
+            entity.HasOne<Projects>()
+                .WithMany()
+                .HasForeignKey(update => update.ProjectId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

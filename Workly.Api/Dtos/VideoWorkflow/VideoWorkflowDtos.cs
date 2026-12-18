@@ -175,3 +175,24 @@ public sealed record ClientPortalDeliverableDto(
     string ApprovalStatus,
     IReadOnlyList<VideoRevisionDto> Revisions,
     IReadOnlyList<VideoCommentDto> Comments);
+
+public sealed record CreateClientPortalProjectUpdateDto
+{
+    [Required]
+    [StringLength(160, MinimumLength = 1)]
+    public string Title { get; init; } = "";
+
+    [Required]
+    [StringLength(4000, MinimumLength = 1)]
+    public string Body { get; init; } = "";
+}
+
+public sealed record ClientPortalProjectUpdateDto(
+    Guid Id,
+    Guid ProjectId,
+    string ProjectName,
+    string Title,
+    string Body,
+    DateTimeOffset CreatedAt);
+
+public sealed record ClientPortalAccessDto(bool HasAccess);

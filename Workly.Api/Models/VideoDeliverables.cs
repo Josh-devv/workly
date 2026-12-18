@@ -148,6 +148,29 @@ public sealed class ClientPortalUsers
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+[Table("client_project_updates")]
+public sealed class ClientProjectUpdates
+{
+    [Key]
+    [Column("id")]
+    public Guid Id { get; set; }
+
+    [Column("project_id")]
+    public Guid ProjectId { get; set; }
+
+    [Column("author_user_id")]
+    public Guid AuthorUserId { get; set; }
+
+    [Column("title")]
+    public string Title { get; set; } = "";
+
+    [Column("body")]
+    public string Body { get; set; } = "";
+
+    [Column("created_at")]
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 [Table("client_invitations")]
 public sealed class ClientInvitations
 {

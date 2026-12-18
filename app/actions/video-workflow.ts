@@ -11,6 +11,7 @@ import {
   addVideoComment as addVideoCommentRequest,
   addVideoRevision as addVideoRevisionRequest,
   beginMediaProviderConnect as beginMediaProviderConnectRequest,
+  createClientPortalProjectUpdate as createClientPortalProjectUpdateRequest,
   createClientInvitation as createClientInvitationRequest,
   createVideoDeliverable as createVideoDeliverableRequest,
   disconnectMediaProvider as disconnectMediaProviderRequest,
@@ -21,6 +22,7 @@ import {
   submitClientReview as submitClientReviewRequest,
   updateVideoStage as updateVideoStageRequest,
   type AddVideoRevisionInput,
+  type CreateClientPortalProjectUpdate,
   type VideoProductionStage,
 } from "@/app/lib/api/video-workflow";
 
@@ -108,6 +110,22 @@ export async function inviteClientToPortal(input: {
     throw new Error("Selected client not found.");
   }
   return createClientInvitationRequest(input.clientId, input.email.trim());
+}
+
+export async function publishClientProjectUpdate(
+  projectId: string,
+  input: CreateClientPortalProjectUpdate,
+) {
+  const { membership } = await getOrganizationManager();
+  const project = await getProjectById(projectId);
+  if (project.organization_id !== membership.id) {
+    throw new Error("Selected project not found.");
+  }
+
+  return createClientPortalProjectUpdateRequest(projectId, {
+    title: input.title.trim(),
+    body: input.body.trim(),
+  });
 }
 
 export async function acceptClientInvitation(token: string) {

@@ -13,6 +13,8 @@ import { createClient } from "@/app/lib/supabase/server";
 import { getCurrentOrganization } from "@/app/lib/supabase/organization";
 import { getClientsForOrganization, type Client } from "@/app/lib/api/client";
 import { getProjectsForOrganization } from "@/app/lib/api/projects";
+import { getClientPortalAccess } from "@/app/lib/api/video-workflow";
+import { getWorkspaceLessLandingPath } from "@/app/lib/auth/portal-navigation";
 
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
@@ -55,9 +57,9 @@ export default async function DashboardPage() {
 
   const organization = await getCurrentOrganization(user.id);
 
-//this reedirects the user to the setup page if they don't have an organization, and they try to access the dashboard page
   if (!organization) {
-    redirect("/dashboard/setup");
+    const hasClientPortalAccess = await getClientPortalAccess();
+    redirect(getWorkspaceLessLandingPath(hasClientPortalAccess));
   }
 
 
