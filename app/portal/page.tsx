@@ -59,10 +59,27 @@ export default async function ClientPortalPage() {
           <div>
             <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#0e5d53]">Workly client portal</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-[-0.06em]">Your projects</h1>
-            <p className="mt-2 text-sm text-slate-600">Follow the project updates your agency shares with you.</p>
+            <p className="mt-2 max-w-2xl text-sm text-slate-600">
+              This is your shared space with the agency. You can see project updates the agency chooses to publish here. Internal tasks, drafts, and team discussions stay private.
+            </p>
           </div>
           <p className="text-sm text-slate-500">{user.email}</p>
         </header>
+
+        <section className="mt-6 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl border border-[#d8eae3] bg-white/80 p-4">
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#0e5d53]">1. Work starts</p>
+            <p className="mt-2 text-sm text-slate-600">Your agency plans the project and creates the work internally.</p>
+          </div>
+          <div className="rounded-2xl border border-[#d8eae3] bg-white/80 p-4">
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#0e5d53]">2. Updates shared</p>
+            <p className="mt-2 text-sm text-slate-600">When there is news, your agency posts a project update here.</p>
+          </div>
+          <div className="rounded-2xl border border-[#d8eae3] bg-white/80 p-4">
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#0e5d53]">3. Delivery</p>
+            <p className="mt-2 text-sm text-slate-600">Final delivery details are shared by your agency when the work is ready.</p>
+          </div>
+        </section>
 
         <section className="mt-6">
           <div className="mb-4">

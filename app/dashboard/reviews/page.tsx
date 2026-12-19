@@ -86,6 +86,21 @@ export default async function ReviewsPage({
         </div>
       </header>
 
+      <section className="grid gap-3 md:grid-cols-3">
+        <div className="rounded-2xl border border-[#d8eae3] bg-white/80 p-4">
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#0e5d53]">Needs review</p>
+          <p className="mt-2 text-sm text-slate-600">A cut was submitted and is waiting for an owner/admin decision.</p>
+        </div>
+        <div className="rounded-2xl border border-[#d8eae3] bg-white/80 p-4">
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#0e5d53]">Changes requested</p>
+          <p className="mt-2 text-sm text-slate-600">The editor revises the cut, adds a new revision, then submits again.</p>
+        </div>
+        <div className="rounded-2xl border border-[#d8eae3] bg-white/80 p-4">
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#0e5d53]">Approved / delivered</p>
+          <p className="mt-2 text-sm text-slate-600">Approved work is ready for final delivery handling by the team.</p>
+        </div>
+      </section>
+
       <ReviewsWorkspace
         deliverables={visibleDeliverables}
         projects={projects.map((project) => ({

@@ -145,8 +145,7 @@ export default async function DashboardPage() {
           </h1>
 
           <p className="mt-3 max-w-xl text-sm text-slate-600 sm:text-base">
-            Here’s a quick view of your client work, delivery health, and what
-            still needs attention.
+            Workly keeps agency work in one flow: client &rarr; project &rarr; tasks and deliverables &rarr; internal review &rarr; delivery.
           </p>
         </div>
 
@@ -163,6 +162,21 @@ export default async function DashboardPage() {
           </Button>
         </div>
       </header>
+
+      <section className="rounded-[28px] border border-[#cfe1d8] bg-white/80 p-5 shadow-[0_18px_40px_rgba(15,23,42,0.03)] sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">How work moves in Workly</h2>
+            <p className="mt-1 text-sm text-slate-600">Use the right page for the right kind of work.</p>
+          </div>
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <WorkflowStep title="1. Client & project" body="Add the client, then create a project for the work you agreed to deliver." href="/dashboard/projects" linkLabel="Projects" />
+          <WorkflowStep title="2. Tasks" body="Break the project into responsibilities with an owner, due date, and status." href="/dashboard/tasks" linkLabel="Tasks" />
+          <WorkflowStep title="3. Production" body="Track each creative deliverable through editing, revisions, and delivery." href="/dashboard/production" linkLabel="Production" />
+          <WorkflowStep title="4. Review" body="Review submitted cuts internally, request changes, or approve before delivery." href="/dashboard/reviews" linkLabel="Reviews" />
+        </div>
+      </section>
 
  
 
@@ -361,8 +375,8 @@ function MemberDashboard({
         <h1 className="mt-2 text-3xl font-semibold tracking-[-0.06em] text-slate-900">
           Welcome, {firstName}
         </h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Your assigned tasks and video work, without workspace billing or owner-only controls.
+        <p className="mt-2 max-w-2xl text-sm text-slate-600">
+          This page shows only work assigned to you. Use <span className="font-medium text-slate-800">Tasks</span> for day-to-day responsibilities, <span className="font-medium text-slate-800">Production</span> for deliverable progress, and <span className="font-medium text-slate-800">Reviews</span> to see cuts waiting for internal feedback.
         </p>
       </header>
 
@@ -423,6 +437,28 @@ function SummaryCard({ label, value }: { label: string; value: string }) {
     <div className="rounded-[24px] border border-[#cfe1d8] bg-white/80 p-5">
       <p className="text-sm text-slate-600">{label}</p>
       <p className="mt-2 text-3xl font-semibold text-slate-900">{value}</p>
+    </div>
+  );
+}
+
+function WorkflowStep({
+  title,
+  body,
+  href,
+  linkLabel,
+}: {
+  title: string;
+  body: string;
+  href: string;
+  linkLabel: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-[#e3ece8] bg-[#f8fbf9] p-4">
+      <p className="font-medium text-slate-900">{title}</p>
+      <p className="mt-2 text-sm leading-6 text-slate-600">{body}</p>
+      <Link href={href} className="mt-3 inline-flex text-sm font-medium text-[#0e5d53] underline">
+        {linkLabel}
+      </Link>
     </div>
   );
 }

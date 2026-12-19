@@ -99,11 +99,14 @@ export default async function TasksPage() {
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#0e5d53]">
-              Organization
+              Tasks
             </p>
             <h1 className="mt-2 text-3xl font-semibold tracking-[-0.06em] text-slate-900">
               {organization.name}
             </h1>
+            <p className="mt-2 max-w-2xl text-sm text-slate-600">
+              Tasks are the day-to-day responsibilities inside a project. Use Production for creative deliverables and Reviews for internal cut approvals.
+            </p>
           </div>
           <div className="rounded-full border border-[#cfe1d8] bg-[#f1faf7] px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-[#0e5d53]">
             {visibleTasks.length} tasks
