@@ -44,14 +44,14 @@ export async function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[radial-gradient(circle_at_top,_rgba(14,93,83,0.12),_transparent_26%),linear-gradient(180deg,#edf4ef_0%,#edf8f3_100%)] text-slate-900">
-      <div className="mx-auto flex min-h-screen max-w-[1600px]">
-        <aside className="hidden w-72 border-r border-[#cfe1d8] bg-[linear-gradient(180deg,#edf8f3_0%,#e3f0eb_100%)] p-6 text-slate-900 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto">
-          <div className="mb-6 flex items-center gap-3">
+      <div className="mx-auto flex min-h-screen max-w-[1600px] lg:h-screen lg:min-h-0 lg:overflow-hidden">
+        <aside className="hidden w-72 shrink-0 border-r border-[#cfe1d8] bg-[linear-gradient(180deg,#edf8f3_0%,#e3f0eb_100%)] p-5 text-slate-900 lg:flex lg:h-full lg:flex-col lg:overflow-hidden">
+          <div className="mb-4 flex items-center gap-3">
             <img src="/workly-mark.svg" alt="Workly" className="h-9 w-9 rounded-xl" />
             <div className="text-lg font-semibold text-slate-900">Workly</div>
           </div>
 
-          <div className="mb-6 rounded-2xl border border-[#cfe1d8] bg-white/70 p-3 shadow-[0_10px_30px_rgba(15,23,42,0.03)]">
+          <div className="mb-4 rounded-2xl border border-[#cfe1d8] bg-white/70 p-3 shadow-[0_10px_30px_rgba(15,23,42,0.03)]">
             <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-slate-500">
               Current workspace
             </p>
@@ -63,19 +63,19 @@ export async function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          <nav className="space-y-1.5">
+          <nav className="space-y-1">
             {navigation.map((item) => (
               <Link
                 key={item.label}
                 href={item.href}
-                className="flex items-center rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:border-[#cfe1d8] hover:bg-white/60 hover:text-slate-900"
+                className="flex items-center rounded-xl border border-transparent px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-[#cfe1d8] hover:bg-white/60 hover:text-slate-900"
               >
                 {item.label}
               </Link>
             ))}
           </nav>
 
-          <div className="mt-auto rounded-2xl border border-[#cfe1d8] bg-white/60 p-4 backdrop-blur-sm">
+          <div className="mt-auto rounded-2xl border border-[#cfe1d8] bg-white/60 p-3 backdrop-blur-sm">
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#dff4eb] text-sm font-semibold text-[#0e5d53]">
                 {activeOrganization?.name?.slice(0, 2).toUpperCase() ?? "WS"}
@@ -90,8 +90,8 @@ export async function AppShell({ children }: { children: ReactNode }) {
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1">
-          <header className="border-b border-[#dfeae4] bg-white/70">
+        <main className="flex min-w-0 flex-1 flex-col lg:h-full lg:min-h-0 lg:overflow-hidden">
+          <header className="shrink-0 border-b border-[#dfeae4] bg-white/70">
             <div className="flex min-w-0 h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
               <div className="flex items-center gap-3 lg:hidden">
                 <MobileMenu
@@ -113,7 +113,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
             </div>
           </header>
 
-          <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-8">{children}</div>
+          <div className="min-w-0 px-4 py-6 sm:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-8">{children}</div>
         </main>
       </div>
     </div>
