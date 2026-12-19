@@ -66,6 +66,9 @@ export function NotificationList({
                 <div className="min-w-0 flex-1">
                   <Link
                     href={getNotificationHref(notification)}
+                    onClick={() => {
+                      if (notification.readAt === null) void markAsRead(notification.id);
+                    }}
                     className="font-semibold text-slate-900 hover:text-[#0e5d53]"
                   >
                     {notification.title}

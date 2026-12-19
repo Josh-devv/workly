@@ -49,6 +49,7 @@ export function ProductionBoard({
   const [inviteError, setInviteError] = useState("");
   const [inviteLink, setInviteLink] = useState("");
   const [invitePending, setInvitePending] = useState(false);
+  const [activeModal, setActiveModal] = useState<"deliverable" | "invite" | "update" | null>(null);
   const activeDeliverables = deliverables.filter(
     (deliverable) => deliverable.productionStage !== "delivered",
   );
@@ -101,6 +102,7 @@ export function ProductionBoard({
         dueDate: String(formData.get("dueDate") ?? ""),
       });
       form.reset();
+      setActiveModal(null);
       router.refresh();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Unable to create deliverable.");
@@ -133,151 +135,31 @@ export function ProductionBoard({
 
   return (
     <div className="space-y-6">
-      {canManage ? (
-        <div className="grid gap-6 xl:grid-cols-2">
-          <section className="rounded-[28px] border border-[#cfe1d8] bg-white/80 p-6">
-            <h2 className="text-xl font-semibold text-slate-900">New video deliverable</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Add an edit to a campaign and assign its editor and deadline.
-            </p>
-            <form onSubmit={createDeliverable} className="mt-5 space-y-4">
-              <label className="block space-y-2 text-sm font-medium text-slate-700">
-                Campaign
-                <select
-                  name="projectId"
-                  required
-                  defaultValue=""
-                  className="w-full rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal"
-                >
-                  <option value="" disabled>Select a campaign</option>
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name} · {project.clientName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block space-y-2 text-sm font-medium text-slate-700">
-                Deliverable name
-                <input
-                  name="title"
-                  required
-                  maxLength={160}
-                  placeholder="30-second launch cut"
-                  className="w-full rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal"
-                />
-              </label>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block space-y-2 text-sm font-medium text-slate-700">
-                  Editor
-                  <select
-                    name="editorUserId"
-                    defaultValue=""
-                    className="w-full rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal"
-                  >
-                    <option value="">Unassigned</option>
-                    {members.map((member) => (
-                      <option key={member.id} value={member.id}>{member.name}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block space-y-2 text-sm font-medium text-slate-700">
-                  Deadline
-                  <input
-                    name="dueDate"
-                    type="date"
-                    className="w-full rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal"
-                  />
-                </label>
-              </div>
-              <label className="block space-y-2 text-sm font-medium text-slate-700">
-                Brief
-                <textarea
-                  name="description"
-                  rows={3}
-                  maxLength={4000}
-                  className="w-full resize-y rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal"
-                />
-              </label>
-              {formError ? <p role="alert" className="text-sm text-red-700">{formError}</p> : null}
-              <button
-                type="submit"
-                disabled={formPending || projects.length === 0}
-                className="w-full rounded-full bg-[#0e5d53] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
-              >
-                {formPending ? "Creating..." : "Create deliverable"}
-              </button>
-              {projects.length === 0 ? (
-                <p className="text-xs text-amber-700">Create a campaign before adding a video deliverable.</p>
-              ) : null}
-            </form>
-          </section>
-
-          <section className="rounded-[28px] border border-[#cfe1d8] bg-white/80 p-6">
-            <h2 className="text-xl font-semibold text-slate-900">Invite a client</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Create a single-use portal invitation. Share the link with the client; it expires in seven days.
-            </p>
-            <form onSubmit={createInvitation} className="mt-5 space-y-4">
-              <label className="block space-y-2 text-sm font-medium text-slate-700">
-                Client
-                <select
-                  name="clientId"
-                  required
-                  defaultValue=""
-                  className="w-full rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal"
-                >
-                  <option value="" disabled>Select a client</option>
-                  {clients.map((client) => (
-                    <option key={client.id} value={client.id}>{client.name}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="block space-y-2 text-sm font-medium text-slate-700">
-                Client email
-                <input
-                  name="email"
-                  type="email"
-                  required
-                  maxLength={320}
-                  className="w-full rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal"
-                />
-              </label>
-              {inviteError ? <p role="alert" className="text-sm text-red-700">{inviteError}</p> : null}
-              <button
-                type="submit"
-                disabled={invitePending || clients.length === 0}
-                className="w-full rounded-full border border-[#b8d7cd] bg-[#f1faf7] px-5 py-3 text-sm font-semibold text-[#0e5d53] disabled:opacity-50"
-              >
-                {invitePending ? "Creating invite..." : "Create portal invite"}
-              </button>
-              {inviteLink ? (
-                <label className="block space-y-2 text-sm font-medium text-slate-700">
-                  Share this invite link
-                  <input
-                    readOnly
-                    value={inviteLink}
-                    onFocus={(event) => event.currentTarget.select()}
-                    className="w-full rounded-xl border border-[#cfe1d8] bg-[#f7faf8] px-3 py-2 text-xs font-normal"
-                  />
-                </label>
-              ) : null}
-            </form>
-          </section>
-        </div>
-      ) : null}
-
-      {canManage ? <ProjectUpdateForm projects={projects} /> : null}
-
       <section className="rounded-[28px] border border-[#cfe1d8] bg-white/80 p-6">
-        <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-semibold text-slate-900">Production dashboard</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Track workload, deadlines, and where each deliverable is in the pipeline.
+            </p>
+          </div>
+          {canManage ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setActiveModal("deliverable")} className="rounded-full bg-[#0e5d53] px-4 py-2 text-sm font-medium text-white">New deliverable</button>
+              <button type="button" onClick={() => setActiveModal("invite")} className="rounded-full border border-[#b8d7cd] bg-white px-4 py-2 text-sm font-medium text-[#0e5d53]">Invite client</button>
+              <button type="button" onClick={() => setActiveModal("update")} className="rounded-full border border-[#cfe1d8] bg-[#f7faf8] px-4 py-2 text-sm font-medium text-slate-700">Publish client update</button>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Metric label="Active edits" value={String(activeDeliverables.length)} />
           <Metric label="Overdue" value={String(overdueDeliverables.length)} alert={overdueDeliverables.length > 0} />
           <Metric label="Due in 7 days" value={String(upcomingDeliverables.length)} />
           <Metric label="Average time to delivery" value={averageDeliveryDays === null ? "—" : `${averageDeliveryDays} days`} />
         </div>
         {(overdueDeliverables.length > 0 || upcomingDeliverables.length > 0) ? (
-          <div className="mb-6 grid gap-3 md:grid-cols-2">
+          <div className="mt-5 grid gap-3 md:grid-cols-2">
             {overdueDeliverables.length > 0 ? (
               <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
                 <h3 className="text-sm font-semibold text-red-900">Overdue deliverables</h3>
@@ -300,7 +182,7 @@ export function ProductionBoard({
             ) : null}
           </div>
         ) : null}
-        <div className="mb-6 grid gap-5 lg:grid-cols-2">
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <div>
             <h3 className="text-sm font-semibold text-slate-800">Workload by editor</h3>
             <div className="mt-3 space-y-2">
@@ -335,6 +217,84 @@ export function ProductionBoard({
             </div>
           </div>
         </div>
+      </section>
+
+      {canManage && activeModal ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4" role="dialog" aria-modal="true">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[28px] border border-[#cfe1d8] bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-semibold text-slate-900">
+                  {activeModal === "deliverable" ? "New video deliverable" : activeModal === "invite" ? "Invite a client" : "Publish a project update"}
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  {activeModal === "deliverable" ? "Add an edit to a campaign and assign its editor and deadline." : activeModal === "invite" ? "Create a single-use portal invitation link." : "Share a client-visible project update."}
+                </p>
+              </div>
+              <button type="button" onClick={() => setActiveModal(null)} className="rounded-full border border-[#dfeae4] px-3 py-1.5 text-sm text-slate-600">Close</button>
+            </div>
+
+            {activeModal === "deliverable" ? (
+              <form onSubmit={createDeliverable} className="space-y-4">
+                <label className="block space-y-2 text-sm font-medium text-slate-700">Campaign
+                  <select name="projectId" required defaultValue="" className="w-full rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal">
+                    <option value="" disabled>Select a campaign</option>
+                    {projects.map((project) => (<option key={project.id} value={project.id}>{project.name} · {project.clientName}</option>))}
+                  </select>
+                </label>
+                <label className="block space-y-2 text-sm font-medium text-slate-700">Deliverable name
+                  <input name="title" required maxLength={160} placeholder="30-second launch cut" className="w-full rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal" />
+                </label>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block space-y-2 text-sm font-medium text-slate-700">Editor
+                    <select name="editorUserId" defaultValue="" className="w-full rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal">
+                      <option value="">Unassigned</option>
+                      {members.map((member) => (<option key={member.id} value={member.id}>{member.name}</option>))}
+                    </select>
+                  </label>
+                  <label className="block space-y-2 text-sm font-medium text-slate-700">Deadline
+                    <input name="dueDate" type="date" className="w-full rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal" />
+                  </label>
+                </div>
+                <label className="block space-y-2 text-sm font-medium text-slate-700">Brief
+                  <textarea name="description" rows={3} maxLength={4000} className="w-full resize-y rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal" />
+                </label>
+                {formError ? <p role="alert" className="text-sm text-red-700">{formError}</p> : null}
+                <button type="submit" disabled={formPending || projects.length === 0} className="w-full rounded-full bg-[#0e5d53] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">
+                  {formPending ? "Creating..." : "Create deliverable"}
+                </button>
+              </form>
+            ) : null}
+
+            {activeModal === "invite" ? (
+              <form onSubmit={createInvitation} className="space-y-4">
+                <label className="block space-y-2 text-sm font-medium text-slate-700">Client
+                  <select name="clientId" required defaultValue="" className="w-full rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal">
+                    <option value="" disabled>Select a client</option>
+                    {clients.map((client) => (<option key={client.id} value={client.id}>{client.name}</option>))}
+                  </select>
+                </label>
+                <label className="block space-y-2 text-sm font-medium text-slate-700">Client email
+                  <input name="email" type="email" required maxLength={320} className="w-full rounded-2xl border border-[#cfe1d8] bg-[#f7faf8] px-4 py-3 font-normal" />
+                </label>
+                {inviteError ? <p role="alert" className="text-sm text-red-700">{inviteError}</p> : null}
+                <button type="submit" disabled={invitePending || clients.length === 0} className="w-full rounded-full bg-[#0e5d53] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">
+                  {invitePending ? "Creating invite..." : "Create portal invite"}
+                </button>
+                {inviteLink ? (
+                  <label className="block space-y-2 text-sm font-medium text-slate-700">Share this invite link
+                    <input readOnly value={inviteLink} onFocus={(event) => event.currentTarget.select()} className="w-full rounded-xl border border-[#cfe1d8] bg-[#f7faf8] px-3 py-2 text-xs font-normal" />
+                  </label>
+                ) : null}
+              </form>
+            ) : null}
+
+            {activeModal === "update" ? <ProjectUpdateForm projects={projects} /> : null}
+          </div>
+        </div>
+      ) : null}
+
+      <section className="rounded-[28px] border border-[#cfe1d8] bg-white/80 p-6">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-xl font-semibold text-slate-900">Production pipeline</h2>
@@ -544,7 +504,7 @@ function DeliverableCard({
       {deliverable.revisions.length > 0 ? (
         <section className="mt-4 rounded-xl border border-[#e8f0ec] bg-[#f7faf8] p-3">
           <h4 className="font-semibold text-slate-800">Revision history</h4>
-          <div className="mt-3 space-y-3">
+          <div className="mt-3 max-h-56 space-y-3 overflow-y-auto pr-1">
             {deliverable.revisions.map((revision) => {
               const submitter = members.find((member) => member.id === revision.submittedBy);
               return (

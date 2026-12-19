@@ -75,7 +75,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
 
-          <div className="mt-auto space-y-3 rounded-2xl border border-[#cfe1d8] bg-white/60 p-4 backdrop-blur-sm">
+          <div className="mt-auto rounded-2xl border border-[#cfe1d8] bg-white/60 p-4 backdrop-blur-sm">
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#dff4eb] text-sm font-semibold text-[#0e5d53]">
                 {activeOrganization?.name?.slice(0, 2).toUpperCase() ?? "WS"}
@@ -84,10 +84,9 @@ export async function AppShell({ children }: { children: ReactNode }) {
                 <p className="truncate font-medium text-slate-900">
                   {activeOrganization?.name ?? "Workspace"}
                 </p>
+                <p className="truncate text-xs text-slate-500">{activeOrganization?.role ?? "workspace"}</p>
               </div>
             </div>
-
-            <Logout />
           </div>
         </aside>
 
@@ -106,18 +105,10 @@ export async function AppShell({ children }: { children: ReactNode }) {
 
               <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
                 {activeMembership ? <NotificationBell /> : null}
-                <div className="hidden rounded-full border border-[#cfe1d8] bg-[#f1faf7] px-3 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-[#0e5d53] sm:block">
-                  <span className="block max-w-[12rem] truncate">{activeOrganization?.name ?? "No workspace"}</span>
-                </div>
-                {isManager ? <Link href="/dashboard/projects" className="hidden sm:block">
-                <button className="rounded-xl border border-[#dfeae4] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-[#b8d7cd] hover:text-slate-900">
-                  New project
-                </button>                
-                </Link> : null}
-
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#dff4eb] text-sm font-semibold text-[#0e5d53]">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#dff4eb] text-sm font-semibold text-[#0e5d53]" title={activeOrganization?.name ?? "Workspace"}>
                   {activeOrganization?.name?.slice(0, 2).toUpperCase() ?? "WS"}
                 </div>
+                {activeMembership ? <Logout variant="icon" /> : null}
               </div>
             </div>
           </header>

@@ -281,14 +281,14 @@ function ReviewDetail({
       {notice ? <p className="mt-4 rounded-xl bg-[#edf7f1] p-3 text-sm text-[#0e5d53]">{notice}</p> : null}
 
       <div className="mt-5 grid gap-5 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-        <div className="space-y-5">
+        <div className="grid gap-5 xl:grid-cols-2 2xl:grid-cols-1">
           <section>
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-sm font-semibold text-slate-900">Revision history</h3>
               <span className="text-xs text-slate-500">Latest first</span>
             </div>
             {deliverable.revisions.length > 0 ? (
-              <div className="mt-3 max-h-[420px] space-y-3 overflow-y-auto pr-1">
+              <div className="mt-3 max-h-[360px] space-y-3 overflow-y-auto pr-1">
                 {[...deliverable.revisions].reverse().map((revision) => (
                   <article key={revision.id} className="rounded-2xl border border-[#e3ece8] bg-[#fbfdfc] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -329,7 +329,7 @@ function ReviewDetail({
           <section>
             <h3 className="text-sm font-semibold text-slate-900">Internal discussion</h3>
             {deliverable.comments.length > 0 ? (
-              <div className="mt-3 max-h-[260px] space-y-3 overflow-y-auto pr-1">
+              <div className="mt-3 max-h-[220px] space-y-3 overflow-y-auto pr-1">
                 {deliverable.comments.map((item) => (
                   <div key={item.id} className="rounded-2xl border border-[#e3ece8] bg-[#fbfdfc] p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">

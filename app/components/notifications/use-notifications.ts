@@ -8,6 +8,12 @@ import {
 } from "@/app/actions/notifications";
 import type { NotificationItem } from "@/app/lib/api/notifications";
 
+const NOTIFICATIONS_CHANGED_EVENT = "workly:notifications-changed";
+
+function notifyNotificationsChanged() {
+  window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
+}
+
 export function useNotifications(initialNotifications: NotificationItem[] = []) {
   const [notifications, setNotifications] = useState(initialNotifications);
   const [error, setError] = useState("");
@@ -28,9 +34,15 @@ export function useNotifications(initialNotifications: NotificationItem[] = []) 
   useEffect(() => {
     const initialRefreshId = window.setTimeout(() => void refresh(), 0);
     const intervalId = window.setInterval(() => void refresh(), 15_000);
+    const handleChanged = () => void refresh();
+    const handleFocus = () => void refresh();
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, handleChanged);
+    window.addEventListener("focus", handleFocus);
     return () => {
       window.clearTimeout(initialRefreshId);
       window.clearInterval(intervalId);
+      window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, handleChanged);
+      window.removeEventListener("focus", handleFocus);
     };
   }, [refresh]);
 
@@ -38,6 +50,7 @@ export function useNotifications(initialNotifications: NotificationItem[] = []) 
     async (id: string) => {
       try {
         await markNotificationAsReadAction(id);
+        notifyNotificationsChanged();
         await refresh();
       } catch (caught) {
         setError(
@@ -53,6 +66,7 @@ export function useNotifications(initialNotifications: NotificationItem[] = []) 
   const markAllAsRead = useCallback(async () => {
     try {
       await markAllNotificationsAsReadAction();
+      notifyNotificationsChanged();
       await refresh();
     } catch (caught) {
       setError(
